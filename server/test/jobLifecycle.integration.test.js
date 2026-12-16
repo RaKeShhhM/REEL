@@ -12,6 +12,7 @@ import ChatMessage from "../src/models/ChatMessage.js";
 import ResourceUsage from "../src/models/ResourceUsage.js";
 import { usage } from "../src/services/usageService.js";
 import { submissionKey, submitJob } from "../src/services/jobSubmission.js";
+import { pageWindow } from "../src/utils/pagination.js";
 import { cancelJob, deleteJob, getJob, retryJob, receiveProgress, listJobs, listChat } from "../src/controllers/videoController.js";
 
 const source = { type: "youtube", youtubeUrl: "https://www.youtube.com/watch?v=BaW_jenozKc", language: "english" };
@@ -25,6 +26,23 @@ async function invoke(handler, req) {
 test("submission keys reject malformed headers", () => {
   for (const key of [undefined, "", "short", "a".repeat(129), ["a".repeat(16)], "../".repeat(8)]) assert.throws(() => submissionKey(key));
   assert.equal(submissionKey("valid-key-12345678"), "valid-key-12345678");
+});
+
+test("job cursors move in the requested sort direction", () => {
+  const cursor = { createdAt: new Date("2026-01-01T00:00:00.000Z"), id: new mongoose.Types.ObjectId() };
+  assert.deepEqual(pageWindow(null), {});
+  assert.deepEqual(pageWindow(cursor), {
+    $or: [
+      { createdAt: { $lt: cursor.createdAt } },
+      { createdAt: cursor.createdAt, _id: { $lt: cursor.id } },
+    ],
+  });
+  assert.deepEqual(pageWindow(cursor, "oldest"), {
+    $or: [
+      { createdAt: { $gt: cursor.createdAt } },
+      { createdAt: cursor.createdAt, _id: { $gt: cursor.id } },
+    ],
+  });
 });
 
 test("durable submissions and lifecycle fences", { skip: !process.env.S3_MONGOD && !process.env.CALLBACK_TEST_MONGO_URI, timeout: 45000 }, async t => {

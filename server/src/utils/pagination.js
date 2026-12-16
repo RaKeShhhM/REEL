@@ -30,12 +30,14 @@ export function decodeCursor(value) {
   }
 }
 
-export function olderThan(cursor) {
+export function pageWindow(cursor, sort = "newest") {
   if (!cursor) return {};
+  const op = sort === "oldest" ? "$gt" : "$lt";
   return {
     $or: [
-      { createdAt: { $lt: cursor.createdAt } },
-      { createdAt: cursor.createdAt, _id: { $lt: cursor.id } },
+      { createdAt: { [op]: cursor.createdAt } },
+      { createdAt: cursor.createdAt, _id: { [op]: cursor.id } },
     ],
   };
 }
+
