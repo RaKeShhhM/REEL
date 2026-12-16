@@ -6,7 +6,12 @@ export default function JobCard({ job, onChanged }) {
   async function runAction(action, message, headers) {
     try {
       if (action === "delete") await api.delete(`/videos/${job._id}`);
-      else await api.post(`/videos/${job._id}/${action}`, {}, headers ? { headers } : undefined);
+      else
+        await api.post(
+          `/videos/${job._id}/${action}`,
+          {},
+          headers ? { headers } : undefined,
+        );
       onChanged?.();
       alert(message);
     } catch (err) {
@@ -20,33 +25,54 @@ export default function JobCard({ job, onChanged }) {
   }
 
   async function handleRetry() {
-    await runAction("retry", "Retry submitted.", { headers: { "Idempotency-Key": crypto.randomUUID() } });
+    await runAction("retry", "Retry submitted.", {
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+    });
   }
 
   async function handleCancel() {
     await runAction("cancel", "Cancellation requested.");
   }
 
-  const actionStyle = { padding: "2px 6px", fontSize: 10, height: "auto", minWidth: "auto" };
+  const actionStyle = {
+    padding: "2px 6px",
+    fontSize: 10,
+    height: "auto",
+    minWidth: "auto",
+  };
 
   return (
     <div className="card" style={{ marginBottom: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+      <div
+        style={{ display: "flex", justifyContent: "space-between", gap: 12 }}
+      >
         <div style={{ overflow: "hidden" }}>
           <Link
             to={`/jobs/${job._id}`}
             style={{ color: "inherit", textDecoration: "none" }}
           >
-            <h3 style={{ fontSize: 16, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            <h3
+              style={{
+                fontSize: 16,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
               {job.title || "Untitled video"}
             </h3>
           </Link>
           <p className="dim mono" style={{ fontSize: 12, marginTop: 4 }}>
-            {job.sourceType === "youtube" ? "YouTube" : "Upload"} · {job.language}
+            {job.sourceType === "youtube" ? "YouTube" : "Upload"} ·{" "}
+            {job.language}
           </p>
           <p className="dim mono" style={{ fontSize: 11, marginTop: 4 }}>
-            {job.createdAt ? new Date(job.createdAt).toLocaleString() : "Date unavailable"}
-            {Number.isFinite(job.durationSeconds) ? ` · ${Math.round(job.durationSeconds)}s` : ""}
+            {job.createdAt
+              ? new Date(job.createdAt).toLocaleString()
+              : "Date unavailable"}
+            {Number.isFinite(job.durationSeconds)
+              ? ` · ${Math.round(job.durationSeconds)}s`
+              : ""}
           </p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -61,8 +87,8 @@ export default function JobCard({ job, onChanged }) {
                 job.status === "completed"
                   ? "var(--accent-2)"
                   : ["failed", "cancelled", "deleting"].includes(job.status)
-                  ? "var(--danger)"
-                  : "var(--accent)",
+                    ? "var(--danger)"
+                    : "var(--accent)",
             }}
           >
             {job.status}
@@ -74,7 +100,11 @@ export default function JobCard({ job, onChanged }) {
               </button>
             )}
             {["queued", "processing"].includes(job.status) && (
-              <button className="btn" style={actionStyle} onClick={handleCancel}>
+              <button
+                className="btn"
+                style={actionStyle}
+                onClick={handleCancel}
+              >
                 Cancel
               </button>
             )}
@@ -90,12 +120,21 @@ export default function JobCard({ job, onChanged }) {
         </div>
       </div>
 
-      {job.status === "deleting" && <p className="dim" style={{ marginTop: 12 }}>
-        {job.deletion?.state === "failed" ? "Cleanup needs a retry. Open this job." : "Deleting stored data..."}
-      </p>}
+      {job.status === "deleting" && (
+        <p className="dim" style={{ marginTop: 12 }}>
+          {job.deletion?.state === "failed"
+            ? "Cleanup needs a retry. Open this job."
+            : "Deleting stored data..."}
+        </p>
+      )}
       {["queued", "processing"].includes(job.status) && (
         <div style={{ marginTop: 14 }}>
-          <VUProgress status={job.status} stage={job.stage} percent={job.percent} segments={28} />
+          <VUProgress
+            status={job.status}
+            stage={job.stage}
+            percent={job.percent}
+            segments={28}
+          />
         </div>
       )}
     </div>

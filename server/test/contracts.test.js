@@ -121,6 +121,7 @@ test("provider failures never enter chat", async t => {
   const answer = (await invoke(askQuestion, { question: " test " })).response;
   assert.equal(answer.answer, "Valid answer");
   assert.equal(answer.message.answer, "Valid answer");
+  assert.deepEqual(answer.citations, []);
   assert.equal(answer.message.sequence, 1);
 });
 

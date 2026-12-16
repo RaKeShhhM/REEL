@@ -29,12 +29,29 @@ def load_model():
     return _model 
 
 
-def transcribe_chunk_whisper(chunk_path: str) -> str:
+def _segments(result, offset=0.0):
+    segments = []
+    for index, segment in enumerate(result.get("segments", []) or []):
+        text = (segment.get("text") or "").strip()
+        if not text:
+            continue
+        segments.append({
+            "id": f"seg_{index}_{round(offset + float(segment.get('start', 0)), 3)}",
+            "start": round(offset + float(segment.get("start", 0)), 3),
+            "end": round(offset + float(segment.get("end", 0)), 3),
+            "text": text,
+        })
+    return segments
+
+
+def transcribe_chunk_whisper(chunk_path: str, offset: float = 0.0) -> dict:
 
     model = load_model()  
 
     result = model.transcribe(chunk_path, task="transcribe")  
-    return result["text"]  
+    segments = _segments(result, offset)
+    text = (result.get("text") or " ".join(segment["text"] for segment in segments)).strip()
+    return {"text": text, "segments": segments}
 
 
 def _send_to_sarvam(piece_path: str) -> str:
@@ -60,7 +77,7 @@ def _send_to_sarvam(piece_path: str) -> str:
     return response.json().get("transcript", "")
 
 
-def transcribe_chunk_sarvam(chunk_path: str, ensure_active=None) -> str:
+def transcribe_chunk_sarvam(chunk_path: str, offset: float = 0.0, ensure_active=None) -> dict:
     """
     Sarvam sync API only accepts ≤30s audio. We split this chunk into
     25-second pieces, send each separately, and join the transcripts.
@@ -71,7 +88,8 @@ def transcribe_chunk_sarvam(chunk_path: str, ensure_active=None) -> str:
     audio = AudioSegment.from_wav(chunk_path)
     piece_ms = SARVAM_PIECE_SECONDS * 1000
 
-    full_text = ""
+    full_text = []
+    segments = []
     total_pieces = (len(audio) + piece_ms - 1) // piece_ms
 
     for i, start in enumerate(range(0, len(audio), piece_ms)):
@@ -83,45 +101,55 @@ def transcribe_chunk_sarvam(chunk_path: str, ensure_active=None) -> str:
 
         try:
             print(f"  Sarvam piece {i + 1}/{total_pieces} ...")
-            full_text += _send_to_sarvam(piece_path) + " "
+            text = _send_to_sarvam(piece_path).strip()
         finally:
             if os.path.exists(piece_path):
                 os.remove(piece_path)
+        if text:
+            seg_start = round(offset + start / 1000, 3)
+            seg_end = round(offset + min(start + len(piece), len(audio)) / 1000, 3)
+            segments.append({"id": f"seg_{i}_{seg_start}", "start": seg_start, "end": seg_end, "text": text})
+            full_text.append(text)
 
-    return full_text.strip()
+    return {"text": " ".join(full_text).strip(), "segments": segments}
 
    
 
 
 
-def transcribe_chunk(chunk_path: str, language: str = "english", ensure_active=None) -> str:
+def transcribe_chunk(chunk_path: str, language: str = "english", offset: float = 0.0, ensure_active=None) -> dict:
     """
     Route one chunk to Whisper or Sarvam depending on language choice.
     - english  → Whisper (local model)
     - hinglish → Sarvam (translates to English while transcribing)
     """
     if language.lower() == "hinglish":
-        return transcribe_chunk_sarvam(chunk_path, ensure_active=ensure_active)
-    return transcribe_chunk_whisper(chunk_path)
+        return transcribe_chunk_sarvam(chunk_path, offset=offset, ensure_active=ensure_active)
+    return transcribe_chunk_whisper(chunk_path, offset=offset)
 
 
-def transcribe_all(chunks: list, language: str = "english", ensure_active=None) -> str:
+def transcribe_all(chunks: list, language: str = "english", ensure_active=None) -> dict:
 
-    full_transcript = "" 
+    full_transcript = []
+    all_segments = []
 
     engine = "Sarvam AI" if language.lower() == "hinglish" else "Whisper"
     print(f"Using {engine} for transcription.")
 
-    for i, chunk in enumerate(chunks):  
-
+    for i, chunk in enumerate(chunks):
+        path = chunk["path"] if isinstance(chunk, dict) else chunk
+        offset = float(chunk.get("start", 0.0)) if isinstance(chunk, dict) else 0.0
         print(f"Transcribing chunk {i + 1}/{len(chunks)}...")
 
         if ensure_active:
             ensure_active()
-        text = transcribe_chunk(chunk, language=language, ensure_active=ensure_active)
-
-        full_transcript += text + " "  
+        result = transcribe_chunk(path, language=language, offset=offset, ensure_active=ensure_active)
+        if isinstance(result, str):
+            result = {"text": result, "segments": []}
+        if result.get("text"):
+            full_transcript.append(result["text"])
+        all_segments.extend(result.get("segments", []))
 
     print("Transcription complete.")
 
-    return full_transcript.strip()  
+    return {"text": " ".join(full_transcript).strip(), "segments": all_segments}

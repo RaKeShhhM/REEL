@@ -8,6 +8,7 @@ const chatMessageSchema = new mongoose.Schema(
     sequence: { type: Number, required: true },
     question: { type: String, required: true },
     answer: { type: String, required: true },
+    citations: { type: [{ chunkIndex: Number, start: Number, end: Number, segmentIds: [String], quote: String }], default: undefined },
   },
   {
     timestamps: true,

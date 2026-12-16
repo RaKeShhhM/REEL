@@ -312,9 +312,9 @@ export const askQuestion = asyncHandler(async (req, res) => {
   await migrateLegacyChat(job);
 
   await usage.reserveQuestion(req.userId);
-  let answer;
+  let ai;
   try {
-    answer = await askAiService(
+    ai = await askAiService(
       job._id.toString(),
       question.trim(),
       job.indexAttempt,
@@ -356,9 +356,10 @@ export const askQuestion = asyncHandler(async (req, res) => {
     user: req.userId,
     sequence: counter.chatSequence,
     question: question.trim(),
-    answer,
+    answer: ai.answer,
+    citations: ai.citations || [],
   });
-  res.json({ answer, message });
+  res.json({ answer: ai.answer, citations: ai.citations || [], message });
 });
 
 // The worker atomically persists the result and pending notification in MongoDB.

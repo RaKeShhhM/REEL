@@ -157,6 +157,25 @@ def _progress_updater(collection, job_id, attempt_id):
         for key, limit in text_limits.items():
             if key in data and (not isinstance(data[key], str) or len(data[key]) > limit):
                 raise ValueError("Invalid pipeline result field")
+        segments = data.get("transcript_segments")
+        if segments is not None:
+            if not isinstance(segments, list) or len(segments) > 20000:
+                raise ValueError("Invalid transcript segments")
+            cleaned = []
+            for segment in segments:
+                if not isinstance(segment, dict):
+                    raise ValueError("Invalid transcript segments")
+                start = segment.get("start")
+                end = segment.get("end")
+                text = segment.get("text")
+                seg_id = segment.get("id")
+                if (not isinstance(text, str) or not text.strip() or len(text) > 2000
+                        or not isinstance(seg_id, str) or not seg_id or len(seg_id) > 120
+                        or not isinstance(start, (int, float)) or not isinstance(end, (int, float))
+                        or start < 0 or end < start or end > SETTINGS.max_media_seconds + 60):
+                    raise ValueError("Invalid transcript segments")
+                cleaned.append({"id": seg_id, "start": float(start), "end": float(end), "text": text.strip()})
+            data["transcript_segments"] = cleaned
         duration = data.get("duration_seconds")
         if duration is not None and (isinstance(duration, bool) or not isinstance(duration, (int, float))
                                     or not math.isfinite(duration) or not 0 < duration <= SETTINGS.max_media_seconds):
@@ -172,6 +191,7 @@ def _progress_updater(collection, job_id, attempt_id):
         mapping = {
             "title": "title",
             "transcript": "transcript",
+            "transcript_segments": "transcriptSegments",
             "summary": "summary",
             "action_items": "actionItems",
             "key_decisions": "keyDecisions",

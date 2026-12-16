@@ -48,21 +48,57 @@ def _persist_dir(job_id: str, *, create=True) -> str:
     return str(path)
 
 
-def build_vector_store(transcript: str, job_id: str, index_attempt: str | None = None, ensure_active=None) -> Chroma:
+def _chunk_segments(segments, max_chars=900):
+    chunks = []
+    current = []
+    size = 0
+    for seg in segments:
+        text = (seg.get("text") or "").strip()
+        if not text:
+            continue
+        entry = {**seg, "text": text}
+        extra = len(text) + 1
+        if current and size + extra > max_chars:
+            chunks.append(current)
+            current = [entry]
+            size = extra
+        else:
+            current.append(entry)
+            size += extra
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def build_vector_store(transcript: str, job_id: str, index_attempt: str | None = None, ensure_active=None, segments=None) -> Chroma:
     validate_job_id(job_id)
     collection_name = _collection_name(job_id, index_attempt)
     print(f"Building vector store for job {job_id}")
 
-    splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
-    chunks = splitter.split_text(transcript)
+    docs = []
+    ids = []
+    if segments:
+        grouped = _chunk_segments(segments)
+        for i, group in enumerate(grouped):
+            content = " ".join(item["text"] for item in group).strip()
+            if not content:
+                continue
+            ids.append(f"chunk_{i}")
+            docs.append(Document(page_content=content, metadata={
+                "chunk_index": i,
+                "start": float(group[0]["start"]),
+                "end": float(group[-1]["end"]),
+                "segment_ids": ",".join(str(item.get("id", "")) for item in group)[:1000],
+            }))
+    else:
+        splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
+        chunks = splitter.split_text(transcript)
+        for i, chunk in enumerate(chunks):
+            ids.append(f"chunk_{i}")
+            docs.append(Document(page_content=chunk, metadata={"chunk_index": i}))
 
-    if not chunks:
+    if not docs:
         raise ValueError("Cannot index an empty transcript")
-    ids = [f"chunk_{i}" for i in range(len(chunks))]
-    docs = [
-        Document(page_content=chunk, metadata={"chunk_index": i})
-        for i, chunk in enumerate(chunks)
-    ]
 
     with vector_job_lock(CHROMA_BASE_DIR, job_id):
         if ensure_active:

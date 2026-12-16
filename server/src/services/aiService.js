@@ -49,5 +49,6 @@ export async function askAiService(jobId, question, indexAttempt) {
     { job_id: jobId, question, ...(indexAttempt ? { index_attempt: indexAttempt } : {}) },
     { timeout: 60000, maxContentLength: 262144, maxRedirects: 0, headers: { "X-Internal-Secret": validateInternalSecret() } }
   );
-  return aiResponse(data).answer;
+  const response = aiResponse(data);
+  return { answer: response.answer, citations: Array.isArray(response.citations) ? response.citations : [] };
 }

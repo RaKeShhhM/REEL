@@ -15,83 +15,58 @@ def get_llm():
 def format_docs(docs):
     return "\n\n".join([doc.page_content for doc in docs])
 
-def build_rag_chain(transcript: str, job_id: str, index_attempt: str | None = None, ensure_active=None):
+def _prompt():
+    return ChatPromptTemplate.from_messages([
+        ("system", """You are an expert meeting assistant. Answer the user's question
+based ONLY on the meeting transcript context provided below.
 
-    vector_store = build_vector_store(transcript, job_id, index_attempt, ensure_active=ensure_active)
+If the answer is not found in the context, say exactly:
+"I could not find this information in the meeting transcript."
+
+When the answer is supported, be concise and include the supporting timestamp range in parentheses when available.
+Do not invent facts or citations.
+
+Context from meeting transcript:
+{context}"""),
+        ("human", "{question}"),
+    ])
+
+
+def build_rag_chain(transcript: str, job_id: str, index_attempt: str | None = None, ensure_active=None, segments=None):
+
+    vector_store = build_vector_store(transcript, job_id, index_attempt, ensure_active=ensure_active, segments=segments)
 
     retriever = get_retriever(vector_store, k = 4)
 
     llm = get_llm()
-
-    prompt = ChatPromptTemplate.from_messages(
-
-        [(
-            "system",
-            """You are an expert meeting assistant. Answer the user's question 
-based ONLY on the meeting transcript context provided below.
-
-If the answer is not found in the context, say: 
-"I could not find this information in the meeting transcript."
-
-Always be concise and precise. If quoting someone, mention it clearly.
-
-Context from meeting transcript:
-{context}""",
-        ),
-        ("human", "{question}"),
-    ]
-    )
-
-    #full LCEL Rag pipeline 
-
-    rag_chain = (
-
-        {"context" : retriever | RunnableLambda(format_docs),
-         "question": RunnablePassthrough()
-         }
-         |prompt|llm|StrOutputParser()
-    )
-
-    return rag_chain
+    answer_chain = _prompt() | llm | StrOutputParser()
+    return {"retriever": retriever, "answer_chain": answer_chain}
 
 
 def load_rag_chain(job_id: str, index_attempt: str | None = None):
     vector_store = load_vector_store(job_id, index_attempt)
-    retriver = get_retriever(vector_store)
-
+    retriever = get_retriever(vector_store)
     llm = get_llm()
-    prompt = ChatPromptTemplate.from_messages([
-        (
-            "system",
-            """You are an expert meeting assistant. Answer the user's question 
-based ONLY on the meeting transcript context provided below.
-
-If the answer is not found in the context, say: 
-"I could not find this information in the meeting transcript."
-
-Always be concise and precise. If quoting someone, mention it clearly.
-
-Context from meeting transcript:
-{context}""",
-        ),
-        ("human", "{question}"),
-    ])
-
-    rag_chain = (
-        {
-            "context":  retriver| RunnableLambda(format_docs),
-            "question": RunnablePassthrough(),
-        }
-        | prompt
-        | llm
-        | StrOutputParser()
-    )
-
-    return rag_chain
+    answer_chain = _prompt() | llm | StrOutputParser()
+    return {"retriever": retriever, "answer_chain": answer_chain}
 
 
-def ask_question(rag_chain, question:str) -> str:
-    print(f"Question : {question}")
-    answer = rag_chain.invoke(question)
-    print(f"answer :{answer}")
-    return answer
+def _citations(docs):
+    citations = []
+    for doc in docs[:4]:
+        meta = doc.metadata or {}
+        citations.append({
+            "chunkIndex": meta.get("chunk_index"),
+            "start": meta.get("start"),
+            "end": meta.get("end"),
+            "segmentIds": [s for s in str(meta.get("segment_ids", "")).split(",") if s],
+            "quote": (doc.page_content or "")[:280],
+        })
+    return citations
+
+
+def ask_question(rag_chain, question:str):
+    docs = rag_chain["retriever"].invoke(question)
+    context = format_docs(docs)
+    answer = rag_chain["answer_chain"].invoke({"context": context, "question": question})
+    return {"answer": answer, "citations": _citations(docs)}

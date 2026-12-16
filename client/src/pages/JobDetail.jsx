@@ -245,6 +245,18 @@ export default function JobDetail() {
             content={tabContent[tab]} 
             isMono={tab === "transcript"} 
           />
+          {tab === "transcript" && Array.isArray(job.transcriptSegments) && job.transcriptSegments.length > 0 && (
+            <div className="card" style={{ marginBottom: 24 }}>
+              <h3 style={{ fontSize: 14, marginBottom: 10 }}>Timestamped segments</h3>
+              <div style={{ display: "grid", gap: 8, maxHeight: 260, overflow: "auto" }}>
+                {job.transcriptSegments.slice(0, 200).map((seg) => (
+                  <div key={seg.id || `${seg.start}-${seg.end}`} style={{ fontSize: 13 }}>
+                    <span className="mono dim">{Math.floor(seg.start || 0)}s–{Math.floor(seg.end || 0)}s</span> {seg.text}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <ChatPanel jobId={job._id} initialChat={job.chat || []} />
         </>

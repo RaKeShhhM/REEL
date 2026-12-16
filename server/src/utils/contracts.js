@@ -56,8 +56,9 @@ export function aiResponse(data, expectedJobId) {
       object(data, ["status", "job_id"]);
       if (data.status !== "accepted" || data.job_id !== expectedJobId) invalid("Invalid acceptance.");
     } else {
-      object(data, ["answer"]);
+      object(data, ["answer", "citations"]);
       string(data.answer, "answer", 50000);
+      if (Object.hasOwn(data, "citations") && !Array.isArray(data.citations)) invalid("Invalid citations.");
     }
   } catch { throw new ApiError(502, "AI service returned an invalid response.", "AI_INVALID_RESPONSE"); }
   return data;

@@ -80,6 +80,7 @@ const jobSchema = new mongoose.Schema(
       deliveredAt: { type: Date },
     },
     transcript: { type: String },
+    transcriptSegments: { type: [{ id: String, start: Number, end: Number, text: String }], default: undefined },
     summary: { type: String },
     actionItems: { type: String },
     keyDecisions: { type: String },

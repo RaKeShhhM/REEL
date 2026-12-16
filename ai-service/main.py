@@ -126,9 +126,19 @@ class AskRequest(BaseModel):
     index_attempt: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
 
+class Citation(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    chunkIndex: int | None = None
+    start: float | None = None
+    end: float | None = None
+    segmentIds: list[str] = Field(default_factory=list)
+    quote: str = Field(default="", max_length=500)
+
+
 class AskResponse(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     answer: str = Field(min_length=1, max_length=50000)
+    citations: list[Citation] = Field(default_factory=list)
 
 
 @app.post("/ask", response_model=AskResponse)
@@ -139,10 +149,16 @@ def ask(payload: AskRequest):
         raise HTTPException(status_code=429, detail="AI chat capacity is full. Try again later.", headers={"Retry-After": "60"})
     try:
         rag_chain = load_rag_chain(payload.job_id, payload.index_attempt) if payload.index_attempt else load_rag_chain(payload.job_id)
-        answer = ask_question(rag_chain, payload.question)
+        result = ask_question(rag_chain, payload.question)
+        if isinstance(result, str):
+            result = {"answer": result, "citations": []}
+        answer = result.get("answer")
+        citations = result.get("citations") or []
         if not isinstance(answer, str) or not answer.strip() or len(answer) > 50000:
             raise ValueError("Invalid provider answer")
-        return {"answer": answer}
+        if not isinstance(citations, list):
+            raise ValueError("Invalid citations")
+        return {"answer": answer, "citations": citations[:4]}
     except IndexRebuildRequired:
         return JSONResponse(status_code=409, content={"code": "INDEX_REBUILD_REQUIRED", "detail": INDEX_REBUILD_MESSAGE})
     except Exception as exc:  # noqa: BLE001

@@ -76,16 +76,19 @@ def convert_to_wav(input_path: str, *, output_path=None, max_seconds=MAX_SECONDS
 def chunk_audio(wav_path: str, chunk_minutes: int = 10) -> list:
     chunks = []
     with wave.open(str(wav_path), "rb") as audio:
+        rate = audio.getframerate()
         while True:
             # At most one 10-minute mono/16kHz/16-bit chunk (~19.2 MB).
-            frames = audio.readframes(chunk_minutes * 60 * audio.getframerate())
+            frames = audio.readframes(chunk_minutes * 60 * rate)
             if not frames:
                 break
+            start = sum(chunk["duration"] for chunk in chunks)
+            duration = len(frames) / (audio.getsampwidth() * audio.getnchannels() * rate)
             path = f"{wav_path}_chunk_{len(chunks)}.wav"
             with wave.open(path, "wb") as output:
                 output.setparams(audio.getparams())
                 output.writeframes(frames)
-            chunks.append(path)
+            chunks.append({"path": path, "start": round(start, 3), "duration": round(duration, 3)})
     if not chunks:
         raise MediaRejected("Audio contains no samples.")
     return chunks

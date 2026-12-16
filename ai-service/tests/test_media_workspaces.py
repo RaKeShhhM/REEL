@@ -44,13 +44,13 @@ class WorkspaceTests(unittest.TestCase):
                             self.assertIn(f"work-{job_id}-", work.path.name)
                             self.assertTrue((work.path / "source.wav").is_file())
                             self.assertTrue((work.path / "audio.wav").is_file())
-                            self.assertEqual(Path(result[0]).parent, work.path)
-                            with wave.open(result[0], "rb") as audio:
+                            self.assertEqual(Path(result[0]["path"]).parent, work.path)
+                            with wave.open(result[0]["path"], "rb") as audio:
                                 self.assertEqual(audio.readframes(audio.getnframes()), b"\x01\x00" * 1600)
-                        retained = Path(chunks[1][0]).read_bytes()
+                        retained = Path(chunks[1][0]["path"]).read_bytes()
                         works[0].cleanup()
                         self.assertFalse(works[0].path.exists())
-                        self.assertEqual(Path(chunks[1][0]).read_bytes(), retained)
+                        self.assertEqual(Path(chunks[1][0]["path"]).read_bytes(), retained)
                         self.assertTrue((works[1].path / "source.wav").exists())
                         works[0].cleanup()
                     finally:
@@ -121,12 +121,12 @@ class WorkspaceTests(unittest.TestCase):
                 source.write_bytes(audio_bytes())
                 downloads = root / "downloads"
                 seen = []
-                def transcribe(chunks, language):
-                    workspace = Path(chunks[0]).parent
+                def transcribe(chunks, language, ensure_active=None):
+                    workspace = Path(chunks[0]["path"]).parent
                     seen.append(workspace)
                     self.assertTrue((workspace / "source.wav").is_file())
                     if failure == "transcription": raise RuntimeError("injected transcription failure")
-                    return "fixture transcript"
+                    return {"text": "fixture transcript", "segments": [{"id": "seg_1", "start": 0.0, "end": 1.0, "text": "fixture transcript"}]}
                 with patch.dict("os.environ", {"UPLOAD_DIR": str(uploads)}), patch("utils.audio_processor.DOWNLOAD_DIR", str(downloads)), patch.object(pipeline, "transcribe_all", side_effect=transcribe), patch.object(pipeline, "_post_callback") as callback, patch.object(pipeline.traceback, "print_exc"), patch("builtins.print"):
                     with patch.object(pipeline, "build_rag_chain", side_effect=RuntimeError("indexing failed") if failure == "indexing" else None):
                         succeeded = pipeline.run_pipeline_job("a" * 24, str(source), "upload", "english")

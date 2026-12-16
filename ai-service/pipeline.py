@@ -63,13 +63,20 @@ def run_pipeline_job(
         progress("downloading_audio", 5)
         chunk_paths = process_input(source, source_type=source_type, workspace=workspace, max_seconds=max_media_seconds)
         duration = 0
-        for path in chunk_paths:
+        for chunk in chunk_paths:
+            path = chunk["path"] if isinstance(chunk, dict) else chunk
             with wave.open(path, "rb") as audio:
                 duration += audio.getnframes() / audio.getframerate()
 
         progress("transcribing", 20, data={"duration_seconds": duration})
-        transcript = transcribe_all(chunk_paths, language, ensure_active=ensure_active) if ensure_active else transcribe_all(chunk_paths, language)
-        progress("transcript_ready", 45, data={"transcript": transcript})
+        transcript_result = transcribe_all(chunk_paths, language, ensure_active=ensure_active) if ensure_active else transcribe_all(chunk_paths, language)
+        if isinstance(transcript_result, dict):
+            transcript = transcript_result.get("text", "")
+            segments = transcript_result.get("segments", [])
+        else:
+            transcript = str(transcript_result)
+            segments = []
+        progress("transcript_ready", 45, data={"transcript": transcript, "transcript_segments": segments})
 
         progress("generating_title", 55)
         title = generate_title(transcript)
@@ -96,7 +103,10 @@ def run_pipeline_job(
             },
         )
         progress("indexing_transcript", 95)
-        build_rag_chain(transcript, job_id, index_attempt, ensure_active=ensure_active) if index_attempt else build_rag_chain(transcript, job_id)
+        if index_attempt:
+            build_rag_chain(transcript, job_id, index_attempt, ensure_active=ensure_active, segments=segments)
+        else:
+            build_rag_chain(transcript, job_id, segments=segments)
 
         progress(
             "completed",
@@ -106,6 +116,7 @@ def run_pipeline_job(
                 "title": title,
                 "duration_seconds": duration,
                 "transcript": transcript,
+                "transcript_segments": segments,
                 "summary": summary,
                 "action_items": action_items,
                 "key_decisions": key_decisions,

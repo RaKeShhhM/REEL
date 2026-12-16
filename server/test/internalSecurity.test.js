@@ -59,7 +59,7 @@ test("gateway sends header-only credentials and refuses HTTP redirects", async (
     const multipart = calls[0][1].getBuffer().toString();
     assert.doesNotMatch(multipart, /callback_url|callback_secret|service_secret/);
     assert.equal(multipart.includes(SECRET), false);
-    assert.equal(await askAiService("6ab43b980163a134e354a9d9", "test"), "answer");
+    assert.deepEqual(await askAiService("6ab43b980163a134e354a9d9", "test"), { answer: "answer", citations: [] });
     assert.deepEqual(calls[1][1], { job_id: "6ab43b980163a134e354a9d9", question: "test" });
     for (const [, , options] of calls) {
       assert.equal(options.headers["X-Internal-Secret"], SECRET);

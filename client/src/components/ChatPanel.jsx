@@ -17,21 +17,34 @@ export default function ChatPanel({ jobId, initialChat = [], onAnswered }) {
     setChat([]);
     setNextCursor(null);
     setLoading(true);
-    api.get(`/videos/${jobId}/chat?limit=20`).then(({ data }) => {
-      if (mounted) {
-        setChat(data.messages);
-        setNextCursor(data.nextCursor);
-      }
-    }).catch((err) => mounted && setError(err.response?.data?.message || "Could not load chat history."))
+    api
+      .get(`/videos/${jobId}/chat?limit=20`)
+      .then(({ data }) => {
+        if (mounted) {
+          setChat(data.messages);
+          setNextCursor(data.nextCursor);
+        }
+      })
+      .catch(
+        (err) =>
+          mounted &&
+          setError(
+            err.response?.data?.message || "Could not load chat history.",
+          ),
+      )
       .finally(() => mounted && setLoading(false));
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, [jobId]);
 
   useEffect(() => {
     if (initialChat && initialChat.length > 0) {
-      setChat(prev => {
-        const currentIds = new Set(prev.map(m => m.messageId || m._id));
-        const newMessages = initialChat.filter(m => !currentIds.has(m.messageId || m._id));
+      setChat((prev) => {
+        const currentIds = new Set(prev.map((m) => m.messageId || m._id));
+        const newMessages = initialChat.filter(
+          (m) => !currentIds.has(m.messageId || m._id),
+        );
         return [...prev, ...newMessages];
       });
     }
@@ -48,11 +61,15 @@ export default function ChatPanel({ jobId, initialChat = [], onAnswered }) {
     if (!nextCursor || loadingOlder) return;
     setLoadingOlder(true);
     try {
-      const { data } = await api.get(`/videos/${jobId}/chat?limit=20&cursor=${encodeURIComponent(nextCursor)}`);
+      const { data } = await api.get(
+        `/videos/${jobId}/chat?limit=20&cursor=${encodeURIComponent(nextCursor)}`,
+      );
       setChat((prev) => [...data.messages, ...prev]);
       setNextCursor(data.nextCursor);
     } catch (err) {
-      setError(err.response?.data?.message || "Could not load older chat messages.");
+      setError(
+        err.response?.data?.message || "Could not load older chat messages.",
+      );
     } finally {
       setLoadingOlder(false);
     }
@@ -71,7 +88,9 @@ export default function ChatPanel({ jobId, initialChat = [], onAnswered }) {
       setChat((prev) => [...prev, data.message]);
       onAnswered?.(data.message);
     } catch (err) {
-      setError(err.response?.data?.message || "Could not get an answer. Try again.");
+      setError(
+        err.response?.data?.message || "Could not get an answer. Try again.",
+      );
       setQuestion(q);
     } finally {
       setAsking(false);
@@ -82,14 +101,26 @@ export default function ChatPanel({ jobId, initialChat = [], onAnswered }) {
     <div className="card" role="region" aria-label="Video Chat">
       <h3 style={{ fontSize: 16, marginBottom: 14 }}>Chat with this video</h3>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 16 }} role="log" aria-live="polite">
-        {nextCursor && <button className="btn" disabled={loadingOlder} onClick={loadOlder}>
-          {loadingOlder ? "Loading..." : "Load older messages"}
-        </button>}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 14,
+          marginBottom: 16,
+        }}
+        role="log"
+        aria-live="polite"
+      >
+        {nextCursor && (
+          <button className="btn" disabled={loadingOlder} onClick={loadOlder}>
+            {loadingOlder ? "Loading..." : "Load older messages"}
+          </button>
+        )}
         {loading && <p className="dim">Loading chat...</p>}
         {!loading && chat.length === 0 && (
           <p className="dim" style={{ fontSize: 14 }}>
-            Ask anything about the video — the answer is grounded only in its transcript.
+            Ask anything about the video — the answer is grounded only in its
+            transcript.
           </p>
         )}
         {chat.map((c) => (
@@ -98,23 +129,58 @@ export default function ChatPanel({ jobId, initialChat = [], onAnswered }) {
             <div className="dim" style={{ fontSize: 14, marginTop: 4 }}>
               <ReactMarkdown>{c.answer}</ReactMarkdown>
             </div>
+            {Array.isArray(c.citations) && c.citations.length > 0 && (
+              <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
+                {c.citations.filter((cite) => cite?.quote || Number.isFinite(cite?.start)).map((cite, index) => (
+                  <div key={`${c.messageId || c._id}-cite-${index}`} className="mono" style={{ fontSize: 11, padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6 }}>
+                    <div className="dim">{Number.isFinite(cite.start) ? `${Math.floor(cite.start)}s–${Math.floor(cite.end || cite.start)}s` : "Evidence"}</div>
+                    {cite.quote && <div style={{ marginTop: 4, whiteSpace: "pre-wrap" }}>{cite.quote}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ))}
         {asking && (
           <div>
-            <p style={{ fontSize: 14, fontWeight: 600 }}>You: {question || "..."}</p>
-            <div className="dim" style={{ fontSize: 14, marginTop: 4, fontStyle: "italic" }}>
+            <p style={{ fontSize: 14, fontWeight: 600 }}>
+              You: {question || "..."}
+            </p>
+            <div
+              className="dim"
+              style={{ fontSize: 14, marginTop: 4, fontStyle: "italic" }}
+            >
               Thinking...
             </div>
           </div>
         )}
       </div>
 
-      {error && <div className="error-banner" role="alert">{error}</div>}
+      {error && (
+        <div className="error-banner" role="alert">
+          {error}
+        </div>
+      )}
 
-      <form onSubmit={handleAsk} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+      <form
+        onSubmit={handleAsk}
+        style={{ display: "flex", gap: 8, alignItems: "flex-end" }}
+      >
         <div className="field" style={{ flex: 1, marginBottom: 0 }}>
-          <label htmlFor="chat-input" className="sr-only" style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0,0,0,0)", border: 0 }}>
+          <label
+            htmlFor="chat-input"
+            className="sr-only"
+            style={{
+              position: "absolute",
+              width: 1,
+              height: 1,
+              padding: 0,
+              margin: -1,
+              overflow: "hidden",
+              clip: "rect(0,0,0,0)",
+              border: 0,
+            }}
+          >
             Ask a question about this video
           </label>
           <textarea
@@ -123,7 +189,12 @@ export default function ChatPanel({ jobId, initialChat = [], onAnswered }) {
             placeholder="Ask a question..."
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleAsk(e); } }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                handleAsk(e);
+              }
+            }}
             style={{
               width: "100%",
               background: "var(--surface-2)",
@@ -135,11 +206,16 @@ export default function ChatPanel({ jobId, initialChat = [], onAnswered }) {
               resize: "none",
               minHeight: 40,
               maxHeight: 150,
-              fontFamily: "inherit"
+              fontFamily: "inherit",
             }}
           />
         </div>
-        <button className="btn btn-primary" type="submit" disabled={asking} style={{ height: 40 }}>
+        <button
+          className="btn btn-primary"
+          type="submit"
+          disabled={asking}
+          style={{ height: 40 }}
+        >
           {asking ? "..." : "Ask"}
         </button>
       </form>

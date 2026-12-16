@@ -20,7 +20,7 @@ class TranscriptionCancellationTests(unittest.TestCase):
 
     def test_cancel_prevents_the_next_transcription_chunk(self):
         check = Mock(side_effect=[None, RuntimeError("cancelled")])
-        with patch.object(self.module, "transcribe_chunk", return_value="text") as transcribe:
+        with patch.object(self.module, "transcribe_chunk", return_value={"text": "text", "segments": []}) as transcribe:
             with self.assertRaisesRegex(RuntimeError, "cancelled"):
                 self.module.transcribe_all(["one.wav", "two.wav"], ensure_active=check)
             self.assertEqual(transcribe.call_count, 1)
