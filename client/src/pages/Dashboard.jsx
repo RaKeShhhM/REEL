@@ -163,10 +163,16 @@ export default function Dashboard() {
           )}
           {!loading && !error && jobs.length === 0 && (
             <div className="card">
-              <p className="dim">
-                Nothing here yet. Drop in a YouTube link or upload a file to get a transcript,
-                summary, and a chat-ready assistant for it.
+              <p style={{ marginBottom: 10, fontWeight: 600 }}>Start with your first video</p>
+              <p className="dim" style={{ marginBottom: 10 }}>
+                Nothing here yet. Pick a source, process it, then open the result to read the
+                transcript, summary, and chat about the content.
               </p>
+              <ol className="dim" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+                <li>Use the sample video or paste a YouTube link/upload a file.</li>
+                <li>Wait for processing to finish on this page.</li>
+                <li>Open the video to view outputs and ask questions.</li>
+              </ol>
             </div>
           )}
           {!loading && jobs.map((job) => (

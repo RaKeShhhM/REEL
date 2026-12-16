@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import api from "../lib/api";
 import axios from "axios";
 
+const SAMPLE_VIDEO_URL = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+
 export default function UploadForm() {
   const submission = useRef(null);
   const abortController = useRef(null);
@@ -117,6 +119,12 @@ export default function UploadForm() {
             value={youtubeUrl}
             onChange={(e) => setYoutubeUrl(e.target.value)}
           />
+          <div style={{ marginTop: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <button type="button" className="btn" onClick={() => { setMode("youtube"); setYoutubeUrl(SAMPLE_VIDEO_URL); setError(""); }}>
+              Use sample video
+            </button>
+            <span className="dim" style={{ fontSize: 12 }}>Short public demo link for a quick first run.</span>
+          </div>
         </div>
       ) : (
         <div className="field">
