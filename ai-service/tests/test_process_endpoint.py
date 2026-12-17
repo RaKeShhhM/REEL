@@ -154,7 +154,7 @@ class ProcessEndpointTests(unittest.TestCase):
         self.rag.ask_question.return_value = "test answer"
         response = self.client.post("/ask", json={"job_id": JOB_ID, "question": "test"})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"answer": "test answer"})
+        self.assertEqual(response.json(), {"answer": "test answer", "citations": []})
         self.rag.load_rag_chain.assert_called_once_with(JOB_ID)
 
     def test_ask_rejects_body_credentials_even_with_valid_header(self):

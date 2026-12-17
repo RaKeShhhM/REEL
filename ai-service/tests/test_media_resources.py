@@ -33,7 +33,9 @@ class MediaTests(unittest.TestCase):
             converted = convert_to_wav(str(source))
             chunks = chunk_audio(converted)
             self.assertEqual(len(chunks), 1)
-            with wave.open(chunks[0], "rb") as audio:
+            first = chunks[0]["path"] if isinstance(chunks[0], dict) else chunks[0]
+            self.assertAlmostEqual(chunks[0]["start"], 0.0, places=2)
+            with wave.open(first, "rb") as audio:
                 self.assertEqual((audio.getnchannels(), audio.getframerate(), audio.getsampwidth()), (1, 16000, 2))
 
     def test_probe_rejects_fake_wav_and_overlong_media(self):

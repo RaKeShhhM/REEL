@@ -101,12 +101,16 @@ class WorkspaceTests(unittest.TestCase):
         exports = {
             "core.transcriber": ["transcribe_all"],
             "core.summarizer": ["summarize", "generate_title"],
-            "core.extractor": ["extract_action_items", "extract_key_decisions", "extract_questions"],
+            "core.extractor": ["extract_action_items", "extract_key_decisions", "extract_questions", "extract_insights"],
             "core.rag_engine": ["build_rag_chain"],
         }
         for name, names in exports.items():
             module = types.ModuleType(name)
-            for export in names: setattr(module, export, Mock(return_value="fixture result"))
+            for export in names:
+                if export == "extract_insights":
+                    setattr(module, export, Mock(return_value={"action_items": ["A"], "key_decisions": ["D"], "open_questions": ["Q"]}))
+                else:
+                    setattr(module, export, Mock(return_value="fixture result"))
             modules[name] = module
         with patch.dict(sys.modules, modules):
             spec = importlib.util.spec_from_file_location("workspace_test_pipeline", Path(__file__).resolve().parents[1] / "pipeline.py")

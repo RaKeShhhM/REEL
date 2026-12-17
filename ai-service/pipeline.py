@@ -14,7 +14,7 @@ from utils.audio_processor import process_input, cleanup_upload, MediaWorkspace
 from utils.media_limits import MAX_SECONDS
 from core.transcriber import transcribe_all
 from core.summarizer import summarize, generate_title
-from core.extractor import extract_action_items, extract_key_decisions, extract_questions
+from core.extractor import extract_insights
 from core.rag_engine import build_rag_chain
 
 
@@ -69,13 +69,17 @@ def run_pipeline_job(
                 duration += audio.getnframes() / audio.getframerate()
 
         progress("transcribing", 20, data={"duration_seconds": duration})
-        transcript_result = transcribe_all(chunk_paths, language, ensure_active=ensure_active) if ensure_active else transcribe_all(chunk_paths, language)
+        transcript_result = transcribe_all(chunk_paths, language, ensure_active=ensure_active)
         if isinstance(transcript_result, dict):
             transcript = transcript_result.get("text", "")
             segments = transcript_result.get("segments", [])
         else:
             transcript = str(transcript_result)
             segments = []
+
+        if not transcript.strip():
+            raise ValueError("No speech was detected in the provided media.")
+
         progress("transcript_ready", 45, data={"transcript": transcript, "transcript_segments": segments})
 
         progress("generating_title", 55)
@@ -86,13 +90,10 @@ def run_pipeline_job(
         progress("summary_ready", 72, data={"title": title, "summary": summary})
 
         progress("extracting_insights", 80)
-        action_items = extract_action_items(transcript)
-        if ensure_active:
-            ensure_active()
-        key_decisions = extract_key_decisions(transcript)
-        if ensure_active:
-            ensure_active()
-        open_questions = extract_questions(transcript)
+        insights = extract_insights(transcript)
+        action_items = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(insights.get("action_items", []))) or "No action items found."
+        key_decisions = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(insights.get("key_decisions", []))) or "No key decisions found."
+        open_questions = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(insights.get("open_questions", []))) or "No open questions found."
         progress(
             "insights_ready",
             90,
@@ -129,7 +130,10 @@ def run_pipeline_job(
     except Exception as exc:  # noqa: BLE001
         print(f"[pipeline] job {job_id} failed: {exc}")
         traceback.print_exc()
-        progress("error", 0, status="failed", data={"error": "AI processing failed. Please try again."})
+        message = "AI processing failed. Please try again."
+        if isinstance(exc, ValueError) and "No speech was detected" in str(exc):
+            message = "No speech was detected in this media. Please upload a clearer recording."
+        progress("error", 0, status="failed", data={"error": message})
 
     finally:
         try:
