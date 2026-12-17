@@ -2,7 +2,12 @@ import { useEffect, useState, useRef } from "react";
 import api from "../lib/api";
 import ReactMarkdown from "react-markdown";
 
-export default function ChatPanel({ jobId, initialChat = [], onAnswered }) {
+export default function ChatPanel({
+  jobId,
+  initialChat = [],
+  onAnswered,
+  onSeek,
+}) {
   const [chat, setChat] = useState(initialChat);
   const [nextCursor, setNextCursor] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -129,16 +134,51 @@ export default function ChatPanel({ jobId, initialChat = [], onAnswered }) {
             <div className="dim" style={{ fontSize: 14, marginTop: 4 }}>
               <ReactMarkdown>{c.answer}</ReactMarkdown>
             </div>
-            {Array.isArray(c.citations) && c.citations.length > 0 && (
+            {Array.isArray(c.citations) && c.citations.length > 0 ? (
               <div style={{ marginTop: 8, display: "grid", gap: 6 }}>
-                {c.citations.filter((cite) => cite?.quote || Number.isFinite(cite?.start)).map((cite, index) => (
-                  <div key={`${c.messageId || c._id}-cite-${index}`} className="mono" style={{ fontSize: 11, padding: "6px 8px", border: "1px solid var(--border)", borderRadius: 6 }}>
-                    <div className="dim">{Number.isFinite(cite.start) ? `${Math.floor(cite.start)}s–${Math.floor(cite.end || cite.start)}s` : "Evidence"}</div>
-                    {cite.quote && <div style={{ marginTop: 4, whiteSpace: "pre-wrap" }}>{cite.quote}</div>}
-                  </div>
-                ))}
+                {c.citations
+                  .filter((cite) => cite?.quote || Number.isFinite(cite?.start))
+                  .map((cite, index) => (
+                    <button
+                      key={`${c.messageId || c._id}-cite-${index}`}
+                      type="button"
+                      className="mono"
+                      style={{
+                        fontSize: 11,
+                        padding: "6px 8px",
+                        border: "1px solid var(--border)",
+                        borderRadius: 6,
+                        textAlign: "left",
+                        background: "transparent",
+                        cursor:
+                          Number.isFinite(cite.start) && onSeek
+                            ? "pointer"
+                            : "default",
+                      }}
+                      onClick={() =>
+                        Number.isFinite(cite.start) && onSeek?.(cite.start)
+                      }
+                    >
+                      <div className="dim">
+                        {Number.isFinite(cite.start)
+                          ? `${Math.floor(cite.start)}s–${Math.floor(cite.end || cite.start)}s`
+                          : "Evidence"}
+                        {Number.isFinite(cite.start) && onSeek ? " · Jump" : ""}
+                      </div>
+                      {cite.quote && (
+                        <div style={{ marginTop: 4, whiteSpace: "pre-wrap" }}>
+                          {cite.quote}
+                        </div>
+                      )}
+                    </button>
+                  ))}
               </div>
-            )}
+            ) : c.answer ===
+              "I could not find this information in the meeting transcript." ? (
+              <p className="dim" style={{ fontSize: 12, marginTop: 6 }}>
+                No supporting transcript evidence found.
+              </p>
+            ) : null}
           </div>
         ))}
         {asking && (

@@ -13,6 +13,7 @@ import {
 import { randomBytes } from "node:crypto";
 import { usage } from "../services/usageService.js";
 import { cleanupUpload } from "../middleware/upload.js";
+import { openJobUploadStream } from "../services/jobMedia.js";
 import { submissionKey, submitJob } from "../services/jobSubmission.js";
 import {
   decodeCursor,
@@ -86,6 +87,29 @@ export const getJob = asyncHandler(async (req, res) => {
   if (!job || job.status === "deleted")
     throw new ApiError(404, "Job not found");
   res.json({ job });
+});
+
+export const streamJobMedia = asyncHandler(async (req, res) => {
+  const job = await Job.findOne({ _id: jobId(req.params.id), user: req.userId }).select("status sourceType sourceArtifact");
+  if (!job || job.status === "deleted") throw new ApiError(404, "Job not found");
+  if (job.sourceType !== "upload" || !job.sourceArtifact?.fileId) {
+    throw new ApiError(404, "No uploaded media is available for this job.", "MEDIA_UNAVAILABLE");
+  }
+  const range = req.range(job.sourceArtifact.size || undefined);
+  const selected = Array.isArray(range) && range.type === "bytes" ? range[0] : null;
+  const file = await openJobUploadStream(job.sourceArtifact.fileId, selected).catch(() => {
+    throw new ApiError(404, "Uploaded media is unavailable.", "MEDIA_UNAVAILABLE");
+  });
+  res.status(selected ? 206 : 200);
+  res.set({
+    "Content-Type": file.contentType,
+    "Content-Length": String(file.end - file.start + 1),
+    "Accept-Ranges": "bytes",
+    "Content-Disposition": `inline; filename="${String(file.filename || "media").replace(/"/g, "")}"`,
+    ...(selected ? { "Content-Range": `bytes ${file.start}-${file.end}/${file.size}` } : {}),
+  });
+  file.stream.on("error", () => { if (!res.headersSent) res.status(500); res.end(); });
+  file.stream.pipe(res);
 });
 
 async function migrateLegacyChat(job) {

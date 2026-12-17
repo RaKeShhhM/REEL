@@ -1,0 +1,529 @@
+{
+  "dataset_version": "v1",
+  "dataset_description": "Small synthetic, permission-safe evaluation set for Reel RAG/citation checks. Not real user data.",
+  "dataset_size": {
+    "cases": 3,
+    "questions": 9
+  },
+  "mode": "retrieval-only (no LLM calls)",
+  "model_settings": {
+    "embedding_model": "all-MiniLM-L6-v2",
+    "vector_store": "Chroma local",
+    "llm_evaluated": false
+  },
+  "limitations": [
+    "Synthetic permission-safe dataset; not real user recordings.",
+    "No long-audio transcription benchmark and no measured transcription WER in this run.",
+    "No LLM answer-generation/cost measurement in retrieval-only mode.",
+    "Small sample size; results are directional only."
+  ],
+  "configs": [
+    {
+      "name": "current",
+      "k": 4,
+      "max_chars": 900,
+      "summary": {
+        "questions": 9,
+        "answerable_questions": 6,
+        "unanswerable_questions": 3,
+        "retrieval_recall_at_k": 1.0,
+        "citation_correct_at_1": 1.0,
+        "abstention_correct_rate": 0.0,
+        "avg_retrieval_latency_ms": 12.71
+      },
+      "rows": [
+        {
+          "case": "english-standup",
+          "question_id": "q1",
+          "category": "english",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 60.0,
+              "quote": "Good morning team. Today we are reviewing the launch checklist for the mobile app. Riya said the QA signoff is complete and there are no blocking bugs. Arjun co"
+            }
+          ],
+          "latency_ms": 20.64
+        },
+        {
+          "case": "english-standup",
+          "question_id": "q2",
+          "category": "english",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 60.0,
+              "quote": "Good morning team. Today we are reviewing the launch checklist for the mobile app. Riya said the QA signoff is complete and there are no blocking bugs. Arjun co"
+            }
+          ],
+          "latency_ms": 11.07
+        },
+        {
+          "case": "english-standup",
+          "question_id": "q3",
+          "category": "english",
+          "answerable": false,
+          "retrieval_hit_at_k": false,
+          "citation_correct_at_1": false,
+          "abstention_correct": false,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 60.0,
+              "quote": "Good morning team. Today we are reviewing the launch checklist for the mobile app. Riya said the QA signoff is complete and there are no blocking bugs. Arjun co"
+            }
+          ],
+          "latency_ms": 12.05
+        },
+        {
+          "case": "hinglish-planning",
+          "question_id": "q1",
+          "category": "hinglish",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 65.0,
+              "quote": "Aaj hum sprint planning kar rahe hain, and we need to keep scope small. Dev team bola ki payment retry bug fix ho jayega by Wednesday evening. Priya will handle"
+            }
+          ],
+          "latency_ms": 13.4
+        },
+        {
+          "case": "hinglish-planning",
+          "question_id": "q2",
+          "category": "hinglish",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 65.0,
+              "quote": "Aaj hum sprint planning kar rahe hain, and we need to keep scope small. Dev team bola ki payment retry bug fix ho jayega by Wednesday evening. Priya will handle"
+            }
+          ],
+          "latency_ms": 11.28
+        },
+        {
+          "case": "hinglish-planning",
+          "question_id": "q3",
+          "category": "hinglish",
+          "answerable": false,
+          "retrieval_hit_at_k": false,
+          "citation_correct_at_1": false,
+          "abstention_correct": false,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 65.0,
+              "quote": "Aaj hum sprint planning kar rahe hain, and we need to keep scope small. Dev team bola ki payment retry bug fix ho jayega by Wednesday evening. Priya will handle"
+            }
+          ],
+          "latency_ms": 11.46
+        },
+        {
+          "case": "names-numbers-noisy",
+          "question_id": "q1",
+          "category": "names_numbers_noisy",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 66.0,
+              "quote": "Uh okay so the client call was noisy but we captured the key points. Order number 48392 must be refunded within 7 business days. Kavita Menon approved the refun"
+            }
+          ],
+          "latency_ms": 11.79
+        },
+        {
+          "case": "names-numbers-noisy",
+          "question_id": "q2",
+          "category": "names_numbers_noisy",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 66.0,
+              "quote": "Uh okay so the client call was noisy but we captured the key points. Order number 48392 must be refunded within 7 business days. Kavita Menon approved the refun"
+            }
+          ],
+          "latency_ms": 11.03
+        },
+        {
+          "case": "names-numbers-noisy",
+          "question_id": "q3",
+          "category": "names_numbers_noisy",
+          "answerable": false,
+          "retrieval_hit_at_k": false,
+          "citation_correct_at_1": false,
+          "abstention_correct": false,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 66.0,
+              "quote": "Uh okay so the client call was noisy but we captured the key points. Order number 48392 must be refunded within 7 business days. Kavita Menon approved the refun"
+            }
+          ],
+          "latency_ms": 11.68
+        }
+      ]
+    },
+    {
+      "name": "smaller_chunks",
+      "k": 4,
+      "max_chars": 500,
+      "summary": {
+        "questions": 9,
+        "answerable_questions": 6,
+        "unanswerable_questions": 3,
+        "retrieval_recall_at_k": 1.0,
+        "citation_correct_at_1": 1.0,
+        "abstention_correct_rate": 0.0,
+        "avg_retrieval_latency_ms": 10.86
+      },
+      "rows": [
+        {
+          "case": "english-standup",
+          "question_id": "q1",
+          "category": "english",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 60.0,
+              "quote": "Good morning team. Today we are reviewing the launch checklist for the mobile app. Riya said the QA signoff is complete and there are no blocking bugs. Arjun co"
+            }
+          ],
+          "latency_ms": 10.41
+        },
+        {
+          "case": "english-standup",
+          "question_id": "q2",
+          "category": "english",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 60.0,
+              "quote": "Good morning team. Today we are reviewing the launch checklist for the mobile app. Riya said the QA signoff is complete and there are no blocking bugs. Arjun co"
+            }
+          ],
+          "latency_ms": 9.64
+        },
+        {
+          "case": "english-standup",
+          "question_id": "q3",
+          "category": "english",
+          "answerable": false,
+          "retrieval_hit_at_k": false,
+          "citation_correct_at_1": false,
+          "abstention_correct": false,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 60.0,
+              "quote": "Good morning team. Today we are reviewing the launch checklist for the mobile app. Riya said the QA signoff is complete and there are no blocking bugs. Arjun co"
+            }
+          ],
+          "latency_ms": 10.19
+        },
+        {
+          "case": "hinglish-planning",
+          "question_id": "q1",
+          "category": "hinglish",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 65.0,
+              "quote": "Aaj hum sprint planning kar rahe hain, and we need to keep scope small. Dev team bola ki payment retry bug fix ho jayega by Wednesday evening. Priya will handle"
+            }
+          ],
+          "latency_ms": 13.65
+        },
+        {
+          "case": "hinglish-planning",
+          "question_id": "q2",
+          "category": "hinglish",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 65.0,
+              "quote": "Aaj hum sprint planning kar rahe hain, and we need to keep scope small. Dev team bola ki payment retry bug fix ho jayega by Wednesday evening. Priya will handle"
+            }
+          ],
+          "latency_ms": 11.01
+        },
+        {
+          "case": "hinglish-planning",
+          "question_id": "q3",
+          "category": "hinglish",
+          "answerable": false,
+          "retrieval_hit_at_k": false,
+          "citation_correct_at_1": false,
+          "abstention_correct": false,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 65.0,
+              "quote": "Aaj hum sprint planning kar rahe hain, and we need to keep scope small. Dev team bola ki payment retry bug fix ho jayega by Wednesday evening. Priya will handle"
+            }
+          ],
+          "latency_ms": 10.69
+        },
+        {
+          "case": "names-numbers-noisy",
+          "question_id": "q1",
+          "category": "names_numbers_noisy",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 66.0,
+              "quote": "Uh okay so the client call was noisy but we captured the key points. Order number 48392 must be refunded within 7 business days. Kavita Menon approved the refun"
+            }
+          ],
+          "latency_ms": 12.11
+        },
+        {
+          "case": "names-numbers-noisy",
+          "question_id": "q2",
+          "category": "names_numbers_noisy",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 66.0,
+              "quote": "Uh okay so the client call was noisy but we captured the key points. Order number 48392 must be refunded within 7 business days. Kavita Menon approved the refun"
+            }
+          ],
+          "latency_ms": 9.98
+        },
+        {
+          "case": "names-numbers-noisy",
+          "question_id": "q3",
+          "category": "names_numbers_noisy",
+          "answerable": false,
+          "retrieval_hit_at_k": false,
+          "citation_correct_at_1": false,
+          "abstention_correct": false,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 66.0,
+              "quote": "Uh okay so the client call was noisy but we captured the key points. Order number 48392 must be refunded within 7 business days. Kavita Menon approved the refun"
+            }
+          ],
+          "latency_ms": 10.08
+        }
+      ]
+    },
+    {
+      "name": "more_context",
+      "k": 6,
+      "max_chars": 900,
+      "summary": {
+        "questions": 9,
+        "answerable_questions": 6,
+        "unanswerable_questions": 3,
+        "retrieval_recall_at_k": 1.0,
+        "citation_correct_at_1": 1.0,
+        "abstention_correct_rate": 0.0,
+        "avg_retrieval_latency_ms": 10.89
+      },
+      "rows": [
+        {
+          "case": "english-standup",
+          "question_id": "q1",
+          "category": "english",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 60.0,
+              "quote": "Good morning team. Today we are reviewing the launch checklist for the mobile app. Riya said the QA signoff is complete and there are no blocking bugs. Arjun co"
+            }
+          ],
+          "latency_ms": 9.82
+        },
+        {
+          "case": "english-standup",
+          "question_id": "q2",
+          "category": "english",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 60.0,
+              "quote": "Good morning team. Today we are reviewing the launch checklist for the mobile app. Riya said the QA signoff is complete and there are no blocking bugs. Arjun co"
+            }
+          ],
+          "latency_ms": 10.32
+        },
+        {
+          "case": "english-standup",
+          "question_id": "q3",
+          "category": "english",
+          "answerable": false,
+          "retrieval_hit_at_k": false,
+          "citation_correct_at_1": false,
+          "abstention_correct": false,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 60.0,
+              "quote": "Good morning team. Today we are reviewing the launch checklist for the mobile app. Riya said the QA signoff is complete and there are no blocking bugs. Arjun co"
+            }
+          ],
+          "latency_ms": 10.86
+        },
+        {
+          "case": "hinglish-planning",
+          "question_id": "q1",
+          "category": "hinglish",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 65.0,
+              "quote": "Aaj hum sprint planning kar rahe hain, and we need to keep scope small. Dev team bola ki payment retry bug fix ho jayega by Wednesday evening. Priya will handle"
+            }
+          ],
+          "latency_ms": 11.22
+        },
+        {
+          "case": "hinglish-planning",
+          "question_id": "q2",
+          "category": "hinglish",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 65.0,
+              "quote": "Aaj hum sprint planning kar rahe hain, and we need to keep scope small. Dev team bola ki payment retry bug fix ho jayega by Wednesday evening. Priya will handle"
+            }
+          ],
+          "latency_ms": 10.04
+        },
+        {
+          "case": "hinglish-planning",
+          "question_id": "q3",
+          "category": "hinglish",
+          "answerable": false,
+          "retrieval_hit_at_k": false,
+          "citation_correct_at_1": false,
+          "abstention_correct": false,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 65.0,
+              "quote": "Aaj hum sprint planning kar rahe hain, and we need to keep scope small. Dev team bola ki payment retry bug fix ho jayega by Wednesday evening. Priya will handle"
+            }
+          ],
+          "latency_ms": 11.76
+        },
+        {
+          "case": "names-numbers-noisy",
+          "question_id": "q1",
+          "category": "names_numbers_noisy",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 66.0,
+              "quote": "Uh okay so the client call was noisy but we captured the key points. Order number 48392 must be refunded within 7 business days. Kavita Menon approved the refun"
+            }
+          ],
+          "latency_ms": 10.85
+        },
+        {
+          "case": "names-numbers-noisy",
+          "question_id": "q2",
+          "category": "names_numbers_noisy",
+          "answerable": true,
+          "retrieval_hit_at_k": true,
+          "citation_correct_at_1": true,
+          "abstention_correct": null,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 66.0,
+              "quote": "Uh okay so the client call was noisy but we captured the key points. Order number 48392 must be refunded within 7 business days. Kavita Menon approved the refun"
+            }
+          ],
+          "latency_ms": 11.77
+        },
+        {
+          "case": "names-numbers-noisy",
+          "question_id": "q3",
+          "category": "names_numbers_noisy",
+          "answerable": false,
+          "retrieval_hit_at_k": false,
+          "citation_correct_at_1": false,
+          "abstention_correct": false,
+          "retrieved_chunks": [
+            {
+              "start": 0.0,
+              "end": 66.0,
+              "quote": "Uh okay so the client call was noisy but we captured the key points. Order number 48392 must be refunded within 7 business days. Kavita Menon approved the refun"
+            }
+          ],
+          "latency_ms": 11.37
+        }
+      ]
+    }
+  ]
+}

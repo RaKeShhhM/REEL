@@ -1,0 +1,54 @@
+{
+  "version": "v1",
+  "description": "Small synthetic, permission-safe evaluation set for Reel RAG/citation checks. Not real user data.",
+  "cases": [
+    {
+      "id": "english-standup",
+      "category": "english",
+      "language": "english",
+      "segments": [
+        {"id": "s1", "start": 0.0, "end": 12.0, "text": "Good morning team. Today we are reviewing the launch checklist for the mobile app."},
+        {"id": "s2", "start": 12.0, "end": 28.0, "text": "Riya said the QA signoff is complete and there are no blocking bugs."},
+        {"id": "s3", "start": 28.0, "end": 45.0, "text": "Arjun confirmed the release deadline is Friday at 5 PM UTC."},
+        {"id": "s4", "start": 45.0, "end": 60.0, "text": "Mina will prepare the release notes and share them with support."}
+      ],
+      "questions": [
+        {"id": "q1", "question": "When is the release deadline?", "answerable": true, "gold_start": 28.0, "gold_end": 45.0, "gold_contains": "Friday at 5 PM UTC"},
+        {"id": "q2", "question": "Who will prepare the release notes?", "answerable": true, "gold_start": 45.0, "gold_end": 60.0, "gold_contains": "Mina"},
+        {"id": "q3", "question": "What is the marketing budget?", "answerable": false}
+      ]
+    },
+    {
+      "id": "hinglish-planning",
+      "category": "hinglish",
+      "language": "hinglish",
+      "segments": [
+        {"id": "s1", "start": 0.0, "end": 15.0, "text": "Aaj hum sprint planning kar rahe hain, and we need to keep scope small."},
+        {"id": "s2", "start": 15.0, "end": 33.0, "text": "Dev team bola ki payment retry bug fix ho jayega by Wednesday evening."},
+        {"id": "s3", "start": 33.0, "end": 50.0, "text": "Priya will handle customer emails, aur usko final copy Thursday ko chahiye."},
+        {"id": "s4", "start": 50.0, "end": 65.0, "text": "Koi bhi new feature is sprint mein add nahi karega."}
+      ],
+      "questions": [
+        {"id": "q1", "question": "When will the payment retry bug be fixed?", "answerable": true, "gold_start": 15.0, "gold_end": 33.0, "gold_contains": "Wednesday evening"},
+        {"id": "q2", "question": "Who will handle customer emails?", "answerable": true, "gold_start": 33.0, "gold_end": 50.0, "gold_contains": "Priya"},
+        {"id": "q3", "question": "Which database migration was approved?", "answerable": false}
+      ]
+    },
+    {
+      "id": "names-numbers-noisy",
+      "category": "names_numbers_noisy",
+      "language": "english",
+      "segments": [
+        {"id": "s1", "start": 0.0, "end": 14.0, "text": "Uh okay so the client call was noisy but we captured the key points."},
+        {"id": "s2", "start": 14.0, "end": 31.0, "text": "Order number 48392 must be refunded within 7 business days."},
+        {"id": "s3", "start": 31.0, "end": 49.0, "text": "Kavita Menon approved the refund and asked finance to notify the customer."},
+        {"id": "s4", "start": 49.0, "end": 66.0, "text": "The support ticket should stay open until the confirmation email is sent."}
+      ],
+      "questions": [
+        {"id": "q1", "question": "What is the order number that must be refunded?", "answerable": true, "gold_start": 14.0, "gold_end": 31.0, "gold_contains": "48392"},
+        {"id": "q2", "question": "Who approved the refund?", "answerable": true, "gold_start": 31.0, "gold_end": 49.0, "gold_contains": "Kavita Menon"},
+        {"id": "q3", "question": "What was the customer's credit card number?", "answerable": false}
+      ]
+    }
+  ]
+}

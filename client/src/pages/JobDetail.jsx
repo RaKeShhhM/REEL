@@ -6,7 +6,13 @@ import VUProgress from "../components/VUProgress";
 import ChatPanel from "../components/ChatPanel";
 import ReactMarkdown from "react-markdown";
 
-const TABS = ["summary", "transcript", "action_items", "key_decisions", "open_questions"];
+const TABS = [
+  "summary",
+  "transcript",
+  "action_items",
+  "key_decisions",
+  "open_questions",
+];
 const TAB_LABELS = {
   summary: "Summary",
   transcript: "Transcript",
@@ -27,45 +33,72 @@ function ContentBlock({ title, content, isMono = false }) {
 
   return (
     <div className="card" style={{ marginBottom: 24, position: "relative" }}>
-      <div style={{ 
-        position: "absolute", 
-        top: 12, 
-        right: 12, 
-        display: "flex", 
-        gap: 8 
-      }}>
-        <button className="btn" style={{ padding: "4px 8px", fontSize: 11 }} onClick={copy}>
+      <div
+        style={{
+          position: "absolute",
+          top: 12,
+          right: 12,
+          display: "flex",
+          gap: 8,
+        }}
+      >
+        <button
+          className="btn"
+          style={{ padding: "4px 8px", fontSize: 11 }}
+          onClick={copy}
+        >
           Copy
         </button>
       </div>
-      <div style={{ 
-        paddingRight: 60,
-        whiteSpace: "pre-wrap",
-        wordBreak: "break-word",
-        fontFamily: isMono ? "var(--font-mono)" : "var(--font-body)",
-        fontSize: 14,
-        lineHeight: 1.6,
-      }}>
+      <div
+        style={{
+          paddingRight: 60,
+          whiteSpace: "pre-wrap",
+          wordBreak: "break-word",
+          fontFamily: isMono ? "var(--font-mono)" : "var(--font-body)",
+          fontSize: 14,
+          lineHeight: 1.6,
+        }}
+      >
         {isMono ? content : <ReactMarkdown>{content}</ReactMarkdown>}
       </div>
     </div>
   );
 }
 
+function youtubeId(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname === "youtu.be") return parsed.pathname.slice(1);
+    return parsed.searchParams.get("v");
+  } catch {
+    return null;
+  }
+}
+
 export default function JobDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const retryKey = useRef(null);
+  const mediaRef = useRef(null);
   const [actionError, setActionError] = useState("");
   const [acting, setActing] = useState(false);
   const [job, setJob] = useState(null);
+  const [mediaUrl, setMediaUrl] = useState("");
+  const [seekSeconds, setSeekSeconds] = useState(0);
   const [tab, setTab] = useState("summary");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   async function remove() {
     if (acting) return;
-    if (job.status !== "deleting" && !window.confirm("Delete this video, transcript, chat and search index? This cannot be undone.")) return;
+    if (
+      job.status !== "deleting" &&
+      !window.confirm(
+        "Delete this video, transcript, chat and search index? This cannot be undone.",
+      )
+    )
+      return;
     setActing(true);
     setActionError("");
     try {
@@ -73,45 +106,77 @@ export default function JobDetail() {
       if (data.job) setJob(data.job);
       else navigate("/");
     } catch (error) {
-      setActionError(error.response?.data?.message || "Deletion could not be scheduled. Try again.");
-    } finally { setActing(false); }
+      setActionError(
+        error.response?.data?.message ||
+          "Deletion could not be scheduled. Try again.",
+      );
+    } finally {
+      setActing(false);
+    }
   }
 
   async function act(action) {
     if (acting) return;
     setActing(true);
     setActionError("");
-    if (retryKey.current?.id !== id) retryKey.current = { id, key: crypto.randomUUID() };
+    if (retryKey.current?.id !== id)
+      retryKey.current = { id, key: crypto.randomUUID() };
     try {
-      const { data } = await api.post(`/videos/${id}/${action}`, {}, {
-        headers: { "Idempotency-Key": retryKey.current.key },
-      });
+      const { data } = await api.post(
+        `/videos/${id}/${action}`,
+        {},
+        {
+          headers: { "Idempotency-Key": retryKey.current.key },
+        },
+      );
       if (action === "retry") navigate(`/jobs/${data.job._id}`);
       else setJob(data.job);
     } catch (error) {
-      setActionError(error.response?.data?.message || "Request interrupted. Try again.");
-    } finally { setActing(false); }
+      setActionError(
+        error.response?.data?.message || "Request interrupted. Try again.",
+      );
+    } finally {
+      setActing(false);
+    }
   }
 
   useEffect(() => {
     let mounted = true;
+    let objectUrl = "";
     setLoading(true);
     setError(null);
     setJob(null);
+    setMediaUrl("");
+    setSeekSeconds(0);
 
     const load = async () => {
       try {
         const { data } = await api.get(`/videos/${id}`);
-        if (mounted) {
-          setJob(prev => !prev || (data.job.progressVersion || 0) >= (prev.progressVersion || 0) ? data.job : prev);
-          setLoading(false);
+        if (!mounted) return;
+        setJob((prev) =>
+          !prev ||
+          (data.job.progressVersion || 0) >= (prev.progressVersion || 0)
+            ? data.job
+            : prev,
+        );
+        setLoading(false);
+        if (data.job.sourceType === "upload" && !objectUrl) {
+          const media = await api.get(`/videos/${id}/media`, {
+            responseType: "blob",
+          });
+          if (!mounted) return;
+          objectUrl = URL.createObjectURL(media.data);
+          setMediaUrl(objectUrl);
         }
       } catch (err) {
         if (mounted) {
           if (err.response?.status === 404) {
             navigate("/jobs/not-found", { replace: true });
           } else {
-            setError(err.response?.data?.message || "Failed to load video details. Please try again.");
+            setError(
+              err.response?.data?.message ||
+                "Failed to load video details. Please try again.",
+            );
             setLoading(false);
           }
         }
@@ -121,19 +186,39 @@ export default function JobDetail() {
     load();
 
     const refresh = setInterval(() => {
-      api.get(`/videos/${id}`).then(({ data }) => {
-        if (mounted && data.job.status === "deleting") setJob(data.job);
-      }).catch(error => { if (mounted && error.response?.status === 404) navigate("/jobs/not-found", { replace: true }); });
+      api
+        .get(`/videos/${id}`)
+        .then(({ data }) => {
+          if (mounted && data.job.status === "deleting") setJob(data.job);
+        })
+        .catch((error) => {
+          if (mounted && error.response?.status === 404)
+            navigate("/jobs/not-found", { replace: true });
+        });
     }, 5000);
 
     const socket = getSocket();
     function onUpdate(updated) {
       const event = updated?.version === 1 ? updated.job : updated;
       if (event?._id === id) {
-        setJob((prev) => !prev || (event.progressVersion || 0) >= (prev.progressVersion || 0) ? { ...prev, ...event } : prev);
+        setJob((prev) =>
+          !prev || (event.progressVersion || 0) >= (prev.progressVersion || 0)
+            ? { ...prev, ...event }
+            : prev,
+        );
         if (event.status === "completed") {
-          api.get(`/videos/${id}`).then(({ data }) => mounted && setJob(prev =>
-            !prev || (data.job.progressVersion || 0) >= (prev.progressVersion || 0) ? data.job : prev));
+          api
+            .get(`/videos/${id}`)
+            .then(
+              ({ data }) =>
+                mounted &&
+                setJob((prev) =>
+                  !prev ||
+                  (data.job.progressVersion || 0) >= (prev.progressVersion || 0)
+                    ? data.job
+                    : prev,
+                ),
+            );
         }
       }
     }
@@ -157,6 +242,7 @@ export default function JobDetail() {
       socket?.off("job:update", onUpdate);
       socket?.off("connect", handleReconnect);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [id, navigate]);
 
@@ -171,8 +257,18 @@ export default function JobDetail() {
   if (error) {
     return (
       <div className="container" style={{ paddingTop: 60 }}>
-        <div role="alert" className="card" style={{ borderColor: "var(--error-color)", borderStyle: "solid", borderWidth: "1px" }}>
-          <p style={{ color: "var(--error-color)", marginBottom: 12 }}>{error}</p>
+        <div
+          role="alert"
+          className="card"
+          style={{
+            borderColor: "var(--error-color)",
+            borderStyle: "solid",
+            borderWidth: "1px",
+          }}
+        >
+          <p style={{ color: "var(--error-color)", marginBottom: 12 }}>
+            {error}
+          </p>
           <button className="btn" onClick={() => window.location.reload()}>
             Retry
           </button>
@@ -190,6 +286,17 @@ export default function JobDetail() {
   }
 
   const isProcessing = ["queued", "processing"].includes(job.status);
+  const youtube =
+    job.sourceType === "youtube" ? youtubeId(job.sourceValue) : null;
+
+  function seekTo(seconds) {
+    const value = Math.max(0, Math.floor(Number(seconds) || 0));
+    setSeekSeconds(value);
+    if (mediaRef.current) {
+      mediaRef.current.currentTime = value;
+      mediaRef.current.play?.().catch(() => {});
+    }
+  }
 
   const tabContent = {
     summary: job.summary,
@@ -201,38 +308,115 @@ export default function JobDetail() {
 
   return (
     <div className="container" style={{ paddingTop: 40, paddingBottom: 80 }}>
-      <h2 style={{ fontSize: 24, marginBottom: 4, overflowWrap: "anywhere" }}>{job.title || "Deleting video"}</h2>
-      <p className="dim mono" style={{ fontSize: 12, marginBottom: 28, overflowWrap: "anywhere" }}>
-        {job.sourceType === "youtube" ? job.sourceValue : "Uploaded file"} · {job.language}
+      <h2 style={{ fontSize: 24, marginBottom: 4, overflowWrap: "anywhere" }}>
+        {job.title || "Deleting video"}
+      </h2>
+      <p
+        className="dim mono"
+        style={{ fontSize: 12, marginBottom: 28, overflowWrap: "anywhere" }}
+      >
+        {job.sourceType === "youtube" ? job.sourceValue : "Uploaded file"} ·{" "}
+        {job.language}
       </p>
 
       {isProcessing && (
         <div className="card" style={{ marginBottom: 28 }}>
-          <VUProgress status={job.status} stage={job.stage} percent={job.percent} />
+          <VUProgress
+            status={job.status}
+            stage={job.stage}
+            percent={job.percent}
+          />
         </div>
       )}
 
       {actionError && <div className="error-banner">{actionError}</div>}
-      {job.status === "deleting" && <p className="dim">Deleting stored media, transcript and search index. This may take a moment.</p>}
-      {job.status === "deleting" && job.deletion?.state === "failed" && <div className="error-banner">Cleanup needs another attempt ({job.deletion.lastError}).</div>}
-      {job.status !== "deleting" && <button className="btn" disabled={acting} onClick={remove}>Delete video</button>}
-      {job.status === "deleting" && job.deletion?.state === "failed" && <button className="btn" disabled={acting} onClick={remove}>Retry deletion</button>}
-      {isProcessing && job.stage !== "accepting" && <button className="btn" disabled={acting} onClick={() => act("cancel")}>Cancel processing</button>}
-      {["failed", "cancelled"].includes(job.status) && <button className="btn" disabled={acting} onClick={() => act("retry")}>{acting ? "Starting..." : "Retry as a new job"}</button>}
-      {job.status === "cancelled" && <p className="dim">Processing was cancelled.</p>}
+      {job.status === "deleting" && (
+        <p className="dim">
+          Deleting stored media, transcript and search index. This may take a
+          moment.
+        </p>
+      )}
+      {job.status === "deleting" && job.deletion?.state === "failed" && (
+        <div className="error-banner">
+          Cleanup needs another attempt ({job.deletion.lastError}).
+        </div>
+      )}
+      {job.status !== "deleting" && (
+        <button className="btn" disabled={acting} onClick={remove}>
+          Delete video
+        </button>
+      )}
+      {job.status === "deleting" && job.deletion?.state === "failed" && (
+        <button className="btn" disabled={acting} onClick={remove}>
+          Retry deletion
+        </button>
+      )}
+      {isProcessing && job.stage !== "accepting" && (
+        <button className="btn" disabled={acting} onClick={() => act("cancel")}>
+          Cancel processing
+        </button>
+      )}
+      {["failed", "cancelled"].includes(job.status) && (
+        <button className="btn" disabled={acting} onClick={() => act("retry")}>
+          {acting ? "Starting..." : "Retry as a new job"}
+        </button>
+      )}
+      {job.status === "cancelled" && (
+        <p className="dim">Processing was cancelled.</p>
+      )}
 
       {job.status === "failed" && (
-        <div className="error-banner">{job.error || "This job failed to process."}</div>
+        <div className="error-banner">
+          {job.error || "This job failed to process."}
+        </div>
+      )}
+
+      {job.sourceType === "upload" && mediaUrl && (
+        <div className="card" style={{ marginBottom: 24 }}>
+          <h3 style={{ fontSize: 14, marginBottom: 10 }}>Source media</h3>
+          <video
+            ref={mediaRef}
+            src={mediaUrl}
+            controls
+            style={{ width: "100%", borderRadius: 8 }}
+          />
+        </div>
+      )}
+      {job.sourceType === "youtube" && youtube && (
+        <div className="card" style={{ marginBottom: 24 }}>
+          <h3 style={{ fontSize: 14, marginBottom: 10 }}>Source media</h3>
+          <iframe
+            title="YouTube source"
+            src={`https://www.youtube.com/embed/${youtube}?start=${seekSeconds}`}
+            style={{
+              width: "100%",
+              aspectRatio: "16 / 9",
+              border: 0,
+              borderRadius: 8,
+            }}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        </div>
       )}
 
       {(job.status === "completed" || (isProcessing && tabContent[tab])) && (
         <>
-          <div style={{ display: "flex", gap: 6, marginBottom: 18, flexWrap: "wrap" }}>
+          <div
+            style={{
+              display: "flex",
+              gap: 6,
+              marginBottom: 18,
+              flexWrap: "wrap",
+            }}
+          >
             {TABS.map((t) => (
               <button
                 key={t}
                 className="btn"
-                style={{ borderColor: tab === t ? "var(--accent)" : "var(--border)" }}
+                style={{
+                  borderColor: tab === t ? "var(--accent)" : "var(--border)",
+                }}
                 onClick={() => setTab(t)}
               >
                 {TAB_LABELS[t]}
@@ -240,25 +424,57 @@ export default function JobDetail() {
             ))}
           </div>
 
-          <ContentBlock 
-            title={TAB_LABELS[tab]} 
-            content={tabContent[tab]} 
-            isMono={tab === "transcript"} 
+          <ContentBlock
+            title={TAB_LABELS[tab]}
+            content={tabContent[tab]}
+            isMono={tab === "transcript"}
           />
-          {tab === "transcript" && Array.isArray(job.transcriptSegments) && job.transcriptSegments.length > 0 && (
-            <div className="card" style={{ marginBottom: 24 }}>
-              <h3 style={{ fontSize: 14, marginBottom: 10 }}>Timestamped segments</h3>
-              <div style={{ display: "grid", gap: 8, maxHeight: 260, overflow: "auto" }}>
-                {job.transcriptSegments.slice(0, 200).map((seg) => (
-                  <div key={seg.id || `${seg.start}-${seg.end}`} style={{ fontSize: 13 }}>
-                    <span className="mono dim">{Math.floor(seg.start || 0)}s–{Math.floor(seg.end || 0)}s</span> {seg.text}
-                  </div>
-                ))}
+          {tab === "transcript" &&
+            Array.isArray(job.transcriptSegments) &&
+            job.transcriptSegments.length > 0 && (
+              <div className="card" style={{ marginBottom: 24 }}>
+                <h3 style={{ fontSize: 14, marginBottom: 10 }}>
+                  Timestamped segments
+                </h3>
+                <div
+                  style={{
+                    display: "grid",
+                    gap: 8,
+                    maxHeight: 260,
+                    overflow: "auto",
+                  }}
+                >
+                  {job.transcriptSegments.slice(0, 200).map((seg) => (
+                    <button
+                      key={seg.id || `${seg.start}-${seg.end}`}
+                      type="button"
+                      onClick={() => seekTo(seg.start)}
+                      style={{
+                        fontSize: 13,
+                        textAlign: "left",
+                        background: "transparent",
+                        border: "none",
+                        padding: 0,
+                        color: "inherit",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <span className="mono dim">
+                        {Math.floor(seg.start || 0)}s–{Math.floor(seg.end || 0)}
+                        s
+                      </span>{" "}
+                      {seg.text}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          <ChatPanel jobId={job._id} initialChat={job.chat || []} />
+          <ChatPanel
+            jobId={job._id}
+            initialChat={job.chat || []}
+            onSeek={seekTo}
+          />
         </>
       )}
     </div>

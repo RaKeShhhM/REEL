@@ -67,6 +67,20 @@ export async function deleteJobUpload(fileId) {
   await bucket().delete(new mongoose.Types.ObjectId(fileId));
 }
 
+export async function openJobUploadStream(fileId, range) {
+  if (!fileId) throw new Error("Source media unavailable");
+  const id = new mongoose.Types.ObjectId(fileId);
+  const file = await mongoose.connection.db.collection(`${BUCKET_NAME}.files`).findOne({ _id: id });
+  if (!file) throw new Error("Source media unavailable");
+  const size = file.length;
+  const type = file.contentType || "application/octet-stream";
+  let start = 0;
+  let end = size - 1;
+  if (range && typeof range.start === "number") start = Math.max(0, Math.min(range.start, end));
+  if (range && typeof range.end === "number") end = Math.max(start, Math.min(range.end, end));
+  return { stream: bucket().openDownloadStream(id, { start, end: end + 1 }), start, end, size, contentType: type, filename: file.filename };
+}
+
 export async function reconcileOrphanJobUploads({ olderThanMs = 60 * 60 * 1000 } = {}) {
   const files = mongoose.connection.db.collection(`${BUCKET_NAME}.files`);
   const cutoff = new Date(Date.now() - olderThanMs);

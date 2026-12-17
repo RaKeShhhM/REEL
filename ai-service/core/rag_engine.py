@@ -51,16 +51,24 @@ def load_rag_chain(job_id: str, index_attempt: str | None = None):
     return {"retriever": retriever, "answer_chain": answer_chain}
 
 
+UNSUPPORTED_ANSWER = "I could not find this information in the meeting transcript."
+
+
 def _citations(docs):
     citations = []
     for doc in docs[:4]:
         meta = doc.metadata or {}
+        start = meta.get("start")
+        end = meta.get("end")
+        quote = (doc.page_content or "").strip()[:280]
+        if start is None and end is None and not quote:
+            continue
         citations.append({
             "chunkIndex": meta.get("chunk_index"),
-            "start": meta.get("start"),
-            "end": meta.get("end"),
+            "start": start,
+            "end": end,
             "segmentIds": [s for s in str(meta.get("segment_ids", "")).split(",") if s],
-            "quote": (doc.page_content or "")[:280],
+            "quote": quote,
         })
     return citations
 
@@ -68,5 +76,6 @@ def _citations(docs):
 def ask_question(rag_chain, question:str):
     docs = rag_chain["retriever"].invoke(question)
     context = format_docs(docs)
-    answer = rag_chain["answer_chain"].invoke({"context": context, "question": question})
-    return {"answer": answer, "citations": _citations(docs)}
+    answer = (rag_chain["answer_chain"].invoke({"context": context, "question": question}) or "").strip()
+    citations = [] if answer == UNSUPPORTED_ANSWER else _citations(docs)
+    return {"answer": answer, "citations": citations}
