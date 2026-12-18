@@ -14,7 +14,7 @@ from utils.audio_processor import process_input, cleanup_upload, MediaWorkspace
 from utils.media_limits import MAX_SECONDS
 from core.transcriber import transcribe_all
 from core.summarizer import summarize, generate_title
-from core.extractor import extract_insights
+from core.extractor import extract_insights, format_insights
 from core.rag_engine import build_rag_chain
 
 
@@ -90,10 +90,10 @@ def run_pipeline_job(
         progress("summary_ready", 72, data={"title": title, "summary": summary})
 
         progress("extracting_insights", 80)
-        insights = extract_insights(transcript)
-        action_items = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(insights.get("action_items", []))) or "No action items found."
-        key_decisions = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(insights.get("key_decisions", []))) or "No key decisions found."
-        open_questions = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(insights.get("open_questions", []))) or "No open questions found."
+        insights = format_insights(extract_insights(transcript, segments=segments))
+        action_items = insights["action_items_text"]
+        key_decisions = insights["key_decisions_text"]
+        open_questions = insights["open_questions_text"]
         progress(
             "insights_ready",
             90,
@@ -101,6 +101,9 @@ def run_pipeline_job(
                 "action_items": action_items,
                 "key_decisions": key_decisions,
                 "open_questions": open_questions,
+                "action_items_structured": insights["action_items"],
+                "key_decisions_structured": insights["key_decisions"],
+                "open_questions_structured": insights["open_questions"],
             },
         )
         progress("indexing_transcript", 95)
@@ -122,6 +125,9 @@ def run_pipeline_job(
                 "action_items": action_items,
                 "key_decisions": key_decisions,
                 "open_questions": open_questions,
+                "action_items_structured": insights["action_items"],
+                "key_decisions_structured": insights["key_decisions"],
+                "open_questions_structured": insights["open_questions"],
             },
         )
 

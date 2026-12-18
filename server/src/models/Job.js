@@ -85,6 +85,25 @@ const jobSchema = new mongoose.Schema(
     actionItems: { type: String },
     keyDecisions: { type: String },
     openQuestions: { type: String },
+    actionItemsStructured: {
+      type: [
+        {
+          text: { type: String, required: true },
+          owner: { type: String, default: null },
+          deadline: { type: String, default: null },
+          evidenceSegmentIds: { type: [String], default: [] },
+        },
+      ],
+      default: undefined,
+    },
+    keyDecisionsStructured: {
+      type: [{ text: { type: String, required: true }, evidenceSegmentIds: { type: [String], default: [] } }],
+      default: undefined,
+    },
+    openQuestionsStructured: {
+      type: [{ text: { type: String, required: true }, evidenceSegmentIds: { type: [String], default: [] } }],
+      default: undefined,
+    },
 
     // Kept for backwards-compatible reads of jobs created before R6.
     chat: { type: [chatMessageSchema], default: [] },
@@ -109,7 +128,7 @@ const jobSchema = new mongoose.Schema(
         delete ret.chatSequence;
         if (["deleting", "deleted"].includes(ret.status)) {
           for (const field of ["sourceValue", "title", "transcript", "summary", "actionItems",
-            "keyDecisions", "openQuestions", "chat", "error", "language", "sourceType"])
+            "keyDecisions", "openQuestions", "actionItemsStructured", "keyDecisionsStructured", "openQuestionsStructured", "chat", "error", "language", "sourceType"])
             delete ret[field];
         }
         if (ret.execution) {

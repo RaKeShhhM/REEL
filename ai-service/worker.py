@@ -157,6 +157,36 @@ def _progress_updater(collection, job_id, attempt_id):
         for key, limit in text_limits.items():
             if key in data and (not isinstance(data[key], str) or len(data[key]) > limit):
                 raise ValueError("Invalid pipeline result field")
+
+        def _valid_structured(items, kind):
+            if not isinstance(items, list) or len(items) > 20:
+                return False
+            for item in items:
+                if not isinstance(item, dict):
+                    return False
+                text = item.get("text")
+                if not isinstance(text, str) or not text.strip() or len(text) > 400:
+                    return False
+                evidence = item.get("evidenceSegmentIds")
+                if not isinstance(evidence, list) or len(evidence) > 5 or any(not isinstance(x, str) or len(x) > 120 for x in evidence):
+                    return False
+                if kind == "action":
+                    owner = item.get("owner")
+                    deadline = item.get("deadline")
+                    if owner is not None and (not isinstance(owner, str) or len(owner) > 120):
+                        return False
+                    if deadline is not None and (not isinstance(deadline, str) or len(deadline) > 120):
+                        return False
+                    allowed = {"text", "owner", "deadline", "evidenceSegmentIds"}
+                else:
+                    allowed = {"text", "evidenceSegmentIds"}
+                if any(k not in allowed for k in item.keys()):
+                    return False
+            return True
+
+        for key, kind in (("action_items_structured", "action"), ("key_decisions_structured", "decision"), ("open_questions_structured", "question")):
+            if key in data and not _valid_structured(data[key], kind):
+                raise ValueError("Invalid pipeline result field")
         segments = data.get("transcript_segments")
         if segments is not None:
             if not isinstance(segments, list) or len(segments) > 20000:
@@ -196,6 +226,9 @@ def _progress_updater(collection, job_id, attempt_id):
             "action_items": "actionItems",
             "key_decisions": "keyDecisions",
             "open_questions": "openQuestions",
+            "action_items_structured": "actionItemsStructured",
+            "key_decisions_structured": "keyDecisionsStructured",
+            "open_questions_structured": "openQuestionsStructured",
             "duration_seconds": "durationSeconds",
         }
         for source, target in mapping.items():

@@ -305,6 +305,11 @@ export default function JobDetail() {
     key_decisions: job.keyDecisions,
     open_questions: job.openQuestions,
   };
+  const structured = {
+    action_items: job.actionItemsStructured,
+    key_decisions: job.keyDecisionsStructured,
+    open_questions: job.openQuestionsStructured,
+  };
 
   return (
     <div className="container" style={{ paddingTop: 40, paddingBottom: 80 }}>
@@ -424,11 +429,36 @@ export default function JobDetail() {
             ))}
           </div>
 
-          <ContentBlock
-            title={TAB_LABELS[tab]}
-            content={tabContent[tab]}
-            isMono={tab === "transcript"}
-          />
+          {structured[tab]?.length ? (
+            <div className="card" style={{ marginBottom: 24 }}>
+              <h3 style={{ fontSize: 14, marginBottom: 10 }}>{TAB_LABELS[tab]}</h3>
+              <div style={{ display: "grid", gap: 10 }}>
+                {structured[tab].map((item, index) => (
+                  <div key={`${tab}-${index}`} style={{ fontSize: 14, lineHeight: 1.6 }}>
+                    <div>{index + 1}. {item.text}</div>
+                    {(item.owner || item.deadline) && (
+                      <div className="dim" style={{ fontSize: 12, marginTop: 2 }}>
+                        {item.owner ? `Owner: ${item.owner}` : "Owner: not stated"}
+                        {" · "}
+                        {item.deadline ? `Deadline: ${item.deadline}` : "Deadline: not stated"}
+                      </div>
+                    )}
+                    {Array.isArray(item.evidenceSegmentIds) && item.evidenceSegmentIds.length > 0 && (
+                      <div className="dim mono" style={{ fontSize: 11, marginTop: 2 }}>
+                        Evidence: {item.evidenceSegmentIds.join(", ")}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <ContentBlock
+              title={TAB_LABELS[tab]}
+              content={tabContent[tab]}
+              isMono={tab === "transcript"}
+            />
+          )}
           {tab === "transcript" &&
             Array.isArray(job.transcriptSegments) &&
             job.transcriptSegments.length > 0 && (

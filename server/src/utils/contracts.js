@@ -38,6 +38,22 @@ export function questionInput(body) {
 }
 const stages = ["downloading_audio", "transcribing", "transcript_ready", "generating_title", "summarizing", "summary_ready", "extracting_insights", "insights_ready", "indexing_transcript"];
 const textLimits = { title: 300, transcript: 1000000, summary: 100000, action_items: 100000, key_decisions: 100000, open_questions: 100000, error: 2000 };
+function insightItems(value, kind) {
+  if (!Array.isArray(value) || value.length > 20) invalid("Invalid structured insights.");
+  return value.map(item => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) invalid("Invalid structured insights.");
+    const allowed = kind === "action" ? ["text", "owner", "deadline", "evidenceSegmentIds"] : ["text", "evidenceSegmentIds"];
+    if (Object.keys(item).some(key => !allowed.includes(key))) invalid("Invalid structured insights.");
+    const text = string(item.text, "insight.text", 400, 1, true);
+    const evidence = Array.isArray(item.evidenceSegmentIds) ? item.evidenceSegmentIds : [];
+    if (evidence.length > 5 || evidence.some(id => typeof id !== "string" || !id || id.length > 120)) invalid("Invalid structured insights.");
+    const base = { text, evidenceSegmentIds: evidence };
+    if (kind !== "action") return base;
+    const owner = item.owner === null || item.owner === undefined ? null : string(item.owner, "insight.owner", 120, 1, true);
+    const deadline = item.deadline === null || item.deadline === undefined ? null : string(item.deadline, "insight.deadline", 120, 1, true);
+    return { ...base, owner, deadline };
+  });
+}
 export function progressInput(body) {
   object(body, ["job_id", "status", "stage", "percent", "data"]);
   const id = jobId(body.job_id);
@@ -45,8 +61,11 @@ export function progressInput(body) {
   const validStage = body.status === "processing" ? stages.includes(body.stage) : body.stage === (body.status === "failed" ? "error" : "completed");
   if (!validStage) invalid("Invalid progress stage for status.");
   if (!Number.isInteger(body.percent) || body.percent < 0 || body.percent > 100 || (body.status === "completed" && body.percent !== 100)) invalid("Invalid progress percentage.");
-  const data = object(body.data === undefined ? {} : body.data, [...Object.keys(textLimits), "duration_seconds"]);
+  const data = object(body.data === undefined ? {} : body.data, [...Object.keys(textLimits), "duration_seconds", "action_items_structured", "key_decisions_structured", "open_questions_structured"]);
   for (const [key, max] of Object.entries(textLimits)) if (Object.hasOwn(data, key)) string(data[key], key, max, 0, false);
+  if (Object.hasOwn(data, "action_items_structured")) data.action_items_structured = insightItems(data.action_items_structured, "action");
+  if (Object.hasOwn(data, "key_decisions_structured")) data.key_decisions_structured = insightItems(data.key_decisions_structured, "decision");
+  if (Object.hasOwn(data, "open_questions_structured")) data.open_questions_structured = insightItems(data.open_questions_structured, "question");
   if (Object.hasOwn(data, "duration_seconds") && (!Number.isFinite(data.duration_seconds) || data.duration_seconds <= 0 || data.duration_seconds > limits.mediaSeconds)) invalid("Invalid media duration.");
   return { ...body, job_id: id, data };
 }
