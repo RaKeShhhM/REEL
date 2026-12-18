@@ -87,12 +87,15 @@ import axios from "axios";
 import { usage } from "../src/services/usageService.js";
 import ChatMessage from "../src/models/ChatMessage.js";
 
+const emptyHistoryQuery = () => ({ sort() { return this; }, limit() { return this; }, select() { return this; }, lean: async () => [] });
+
 test("provider failures never enter chat", async t => {
   t.mock.method(console, "error", () => {});
   const job = { _id: id, user: id, status: "processing", chat: [], save: async () => {} };
   t.mock.method(Job, "findById", async () => job);
   t.mock.method(Job, "findOne", async () => job);
   t.mock.method(Job, "findOneAndUpdate", async () => ({ chatSequence: 1 }));
+  t.mock.method(ChatMessage, "find", emptyHistoryQuery);
   t.mock.method(ChatMessage, "create", async value => ({ ...value, _id: id }));
   t.mock.method(usage, "finishJob", async () => {});
   t.mock.method(usage, "reserveQuestion", async () => {});
@@ -131,6 +134,10 @@ test("concurrent chat requests receive distinct ordered message IDs", async t =>
   const saved = [];
   t.mock.method(Job, "findOne", async () => job);
   t.mock.method(Job, "findOneAndUpdate", async () => ({ chatSequence: ++sequence }));
+  t.mock.method(ChatMessage, "find", () => ({
+    sort() { return this; }, limit() { return this; }, select() { return this; },
+    lean: async () => [{ question: "Earlier question", answer: "Earlier answer", sequence: 1 }],
+  }));
   t.mock.method(ChatMessage, "create", async value => {
     saved.push(value);
     return value;
@@ -139,7 +146,11 @@ test("concurrent chat requests receive distinct ordered message IDs", async t =>
   const previous = process.env.INTERNAL_AI_SECRET;
   process.env.INTERNAL_AI_SECRET = "test-only-internal-secret-0123456789abcdef";
   t.after(() => { if (previous === undefined) delete process.env.INTERNAL_AI_SECRET; else process.env.INTERNAL_AI_SECRET = previous; });
-  t.mock.method(axios, "post", async (_url, body) => ({ data: { answer: `Answer: ${body.question}` } }));
+  const aiBodies = [];
+  t.mock.method(axios, "post", async (_url, body) => {
+    aiBodies.push(body);
+    return { data: { answer: `Answer: ${body.question}` } };
+  });
 
   const invoke = (question) => new Promise((resolve, reject) => {
     askQuestion(
@@ -153,4 +164,6 @@ test("concurrent chat requests receive distinct ordered message IDs", async t =>
   assert.deepEqual(saved.map(message => message.sequence).sort(), [1, 2]);
   assert.equal(new Set(saved.map(message => message.messageId)).size, 2);
   assert.deepEqual(results.map(result => result.message.sequence).sort(), [1, 2]);
+  assert.equal(aiBodies.length, 2);
+  for (const body of aiBodies) assert.deepEqual(body.history, [{ question: "Earlier question", answer: "Earlier answer" }]);
 });

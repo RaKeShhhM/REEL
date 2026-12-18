@@ -119,11 +119,18 @@ async def accept_process(form):
     raise HTTPException(status_code=410, detail="Processing is owned by the durable worker queue.")
 
 
+class ChatTurn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    question: str = Field(min_length=1, max_length=2000)
+    answer: str = Field(min_length=1, max_length=50000)
+
+
 class AskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     job_id: str = Field(pattern=r"^[a-f0-9]{24}$")
     question: str = Field(min_length=1, max_length=2000)
     index_attempt: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    history: list[ChatTurn] = Field(default_factory=list, max_length=6)
 
 
 class Citation(BaseModel):
@@ -149,7 +156,8 @@ def ask(payload: AskRequest):
         raise HTTPException(status_code=429, detail="AI chat capacity is full. Try again later.", headers={"Retry-After": "60"})
     try:
         rag_chain = load_rag_chain(payload.job_id, payload.index_attempt) if payload.index_attempt else load_rag_chain(payload.job_id)
-        result = ask_question(rag_chain, payload.question)
+        kwargs = {"history": [turn.model_dump() for turn in payload.history]} if payload.history else {}
+        result = ask_question(rag_chain, payload.question, **kwargs)
         if isinstance(result, str):
             result = {"answer": result, "citations": []}
         answer = result.get("answer")

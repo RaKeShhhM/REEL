@@ -157,6 +157,17 @@ class ProcessEndpointTests(unittest.TestCase):
         self.assertEqual(response.json(), {"answer": "test answer", "citations": []})
         self.rag.load_rag_chain.assert_called_once_with(JOB_ID)
 
+    def test_ask_forwards_bounded_history_to_conversation_rewriter(self):
+        history = [{"question": "What did Alex say?", "answer": "Alex mentioned a deadline."}]
+        self.rag.ask_question.return_value = {"answer": "Friday.", "citations": []}
+        response = self.client.post("/ask", json={"job_id": JOB_ID, "question": "When?", "history": history})
+        self.assertEqual(response.status_code, 200, response.text)
+        args, kwargs = self.rag.ask_question.call_args
+        self.assertEqual(args[1], "When?")
+        self.assertEqual(kwargs["history"], history)
+        response = self.client.post("/ask", json={"job_id": JOB_ID, "question": "When?", "history": [{"question": "x"}]})
+        self.assertEqual(response.status_code, 422)
+
     def test_ask_rejects_body_credentials_even_with_valid_header(self):
         response = self.client.post("/ask", json={"job_id": JOB_ID, "question": "test", "service_secret": TEST_SECRET})
         self.assertEqual(response.status_code, 422)

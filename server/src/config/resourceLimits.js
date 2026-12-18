@@ -12,6 +12,8 @@ export const limits = Object.freeze({
   dailySeconds: positive("DAILY_MEDIA_MINUTES", 120, 1440) * 60,
   dailyQuestions: positive("DAILY_QUESTIONS", 100, 10000),
   questionChars: 2000,
+  chatHistoryTurns: positive("CHAT_HISTORY_TURNS", 6, 12),
+  chatHistoryAnswerChars: positive("CHAT_HISTORY_ANSWER_CHARS", 4000, 20000),
   leaseMs: 2 * 60 * 60 * 1000,
 });
 if (limits.dailySeconds < limits.mediaSeconds) throw new Error("DAILY_MEDIA_MINUTES must cover at least one MAX_MEDIA_SECONDS reservation");

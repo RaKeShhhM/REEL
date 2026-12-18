@@ -10,6 +10,7 @@ import {
   jobId,
   callbackInput,
 } from "../utils/contracts.js";
+import { loadRecentChatHistory } from "../utils/chatHistory.js";
 import { randomBytes } from "node:crypto";
 import { usage } from "../services/usageService.js";
 import { cleanupUpload } from "../middleware/upload.js";
@@ -334,6 +335,7 @@ export const askQuestion = asyncHandler(async (req, res) => {
     );
   }
   await migrateLegacyChat(job);
+  const history = await loadRecentChatHistory(ChatMessage, job._id, req.userId);
 
   await usage.reserveQuestion(req.userId);
   let ai;
@@ -342,6 +344,7 @@ export const askQuestion = asyncHandler(async (req, res) => {
       job._id.toString(),
       question.trim(),
       job.indexAttempt,
+      history,
     );
   } catch (err) {
     if (

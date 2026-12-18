@@ -43,10 +43,12 @@ export async function forwardProcessJob({ jobId, language, youtubeUrl, file }) {
   } finally { stream?.destroy(); }
 }
 
-export async function askAiService(jobId, question, indexAttempt) {
+export async function askAiService(jobId, question, indexAttempt, history = []) {
   const { data } = await axios.post(
     `${AI_SERVICE_URL}/ask`,
-    { job_id: jobId, question, ...(indexAttempt ? { index_attempt: indexAttempt } : {}) },
+    { job_id: jobId, question,
+      ...(indexAttempt ? { index_attempt: indexAttempt } : {}),
+      ...(history.length ? { history } : {}) },
     { timeout: 60000, maxContentLength: 262144, maxRedirects: 0, headers: { "X-Internal-Secret": validateInternalSecret() } }
   );
   const response = aiResponse(data);

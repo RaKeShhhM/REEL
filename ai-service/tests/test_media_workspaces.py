@@ -101,7 +101,7 @@ class WorkspaceTests(unittest.TestCase):
         exports = {
             "core.transcriber": ["transcribe_all"],
             "core.summarizer": ["summarize", "generate_title"],
-            "core.extractor": ["extract_action_items", "extract_key_decisions", "extract_questions", "extract_insights"],
+            "core.extractor": ["extract_action_items", "extract_key_decisions", "extract_questions", "extract_insights", "format_insights"],
             "core.rag_engine": ["build_rag_chain"],
         }
         for name, names in exports.items():
@@ -109,6 +109,15 @@ class WorkspaceTests(unittest.TestCase):
             for export in names:
                 if export == "extract_insights":
                     setattr(module, export, Mock(return_value={"action_items": ["A"], "key_decisions": ["D"], "open_questions": ["Q"]}))
+                elif export == "format_insights":
+                    setattr(module, export, Mock(return_value={
+                        "action_items": [{"text": "A"}],
+                        "key_decisions": [{"text": "D"}],
+                        "open_questions": [{"text": "Q"}],
+                        "action_items_text": "1. A",
+                        "key_decisions_text": "1. D",
+                        "open_questions_text": "1. Q",
+                    }))
                 else:
                     setattr(module, export, Mock(return_value="fixture result"))
             modules[name] = module
