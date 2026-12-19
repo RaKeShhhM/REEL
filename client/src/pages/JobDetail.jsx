@@ -21,6 +21,12 @@ const TAB_LABELS = {
   open_questions: "Open questions",
 };
 
+function languageLabel(language) {
+  return language === "hinglish"
+    ? "Source: Hinglish · Output: English · Sarvam translation"
+    : "Source: English · Output: English · Whisper";
+}
+
 function ContentBlock({ title, content, isMono = false }) {
   const copy = async () => {
     try {
@@ -321,7 +327,7 @@ export default function JobDetail() {
         style={{ fontSize: 12, marginBottom: 28, overflowWrap: "anywhere" }}
       >
         {job.sourceType === "youtube" ? job.sourceValue : "Uploaded file"} ·{" "}
-        {job.language}
+        {languageLabel(job.language)}
       </p>
 
       {isProcessing && (

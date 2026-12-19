@@ -42,6 +42,8 @@ class Settings:
     sarvam_api_key: str | None = field(repr=False)
     whisper_model: str
     sarvam_model: str
+    mistral_model: str
+    embedding_model: str
     upload_dir: Path
     download_dir: Path
     vector_db_dir: Path
@@ -49,6 +51,9 @@ class Settings:
     max_media_seconds: int
     max_ai_jobs: int
     max_ai_asks: int
+    max_local_inference: int
+    provider_attempts: int
+
 
 
 def load_settings():
@@ -66,6 +71,12 @@ def load_settings():
     sarvam_model = text_setting("SARVAM_STT_MODEL", "saaras:v2.5")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,99}", sarvam_model):
         raise RuntimeError("Invalid SARVAM_STT_MODEL.")
+    mistral_model = text_setting("MISTRAL_MODEL", "mistral-small-latest")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,99}", mistral_model):
+        raise RuntimeError("MISTRAL_MODEL must be a bounded provider model name.")
+    embedding_model = text_setting("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", embedding_model):
+        raise RuntimeError("Invalid EMBEDDING_MODEL.")
     paths = []
     for name, default in [("UPLOAD_DIR", "storage/uploads"), ("DOWNLOAD_DIR", "storage/downloads"), ("VECTOR_DB_DIR", "storage/vector_db")]:
         value = os.getenv(name, default)
@@ -80,8 +91,14 @@ def load_settings():
         if any(path == other or path in other.parents or other in path.parents for other in paths[index + 1:]):
             raise RuntimeError("UPLOAD_DIR, DOWNLOAD_DIR and VECTOR_DB_DIR must be separate non-nested directories.")
     limits = [bounded_integer(*args) for args in [("MAX_UPLOAD_MB", 100, 500), ("MAX_MEDIA_SECONDS", 1800, 7200), ("MAX_AI_JOBS", 1, 4), ("MAX_AI_ASKS", 2, 8)]]
-    # Publish normalized paths only after all validation succeeds. No directories
+    local_inference = bounded_integer("MAX_LOCAL_INFERENCE", 1, 4)
+    provider_attempts = bounded_integer("PROVIDER_ATTEMPTS", 3, 3)
+    # Publish normalized values only after validation succeeds. No directories
     # are created here; invalid configuration stops before filesystem side effects.
     for name, path in zip(["UPLOAD_DIR", "DOWNLOAD_DIR", "VECTOR_DB_DIR"], paths):
         os.environ[name] = str(path)
-    return Settings(internal, mistral, sarvam, whisper, sarvam_model, *paths, *limits)
+    for name, value in [("MISTRAL_MODEL", mistral_model), ("EMBEDDING_MODEL", embedding_model),
+                        ("MAX_LOCAL_INFERENCE", str(local_inference)), ("PROVIDER_ATTEMPTS", str(provider_attempts))]:
+        os.environ[name] = value
+    return Settings(internal, mistral, sarvam, whisper, sarvam_model, mistral_model, embedding_model,
+                    *paths, *limits, local_inference, provider_attempts)

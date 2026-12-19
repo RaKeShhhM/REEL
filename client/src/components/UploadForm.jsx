@@ -202,15 +202,22 @@ export default function UploadForm() {
       )}
 
       <div className="field">
-        <label htmlFor="language">Language</label>
+        <label htmlFor="language">Source language</label>
         <select
           id="language"
           value={language}
           onChange={(e) => setLanguage(e.target.value)}
         >
-          <option value="english">English</option>
-          <option value="hinglish">Hinglish (translated to English)</option>
+          <option value="english">English → English transcript (Whisper)</option>
+          <option value="hinglish">
+            Hinglish → English transcript (Sarvam translation)
+          </option>
         </select>
+        <p className="dim" style={{ fontSize: 12, marginTop: 6, marginBottom: 0 }}>
+          Optimized for meeting recordings. Lectures and podcasts get transcripts,
+          summaries and cited chat; action items and decisions appear only when
+          stated in the recording.
+        </p>
       </div>
 
       {submitting && mode === "upload" && uploadProgress > 0 && (

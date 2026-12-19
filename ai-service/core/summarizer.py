@@ -1,9 +1,8 @@
-from langchain_mistralai import ChatMistralAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.runnables import RunnablePassthrough, RunnableLambda
-import os
+from core.provider import cached_llm, invoke_with_retry
 
 MAX_TRANSCRIPT_CHARS = 24000
 CHUNK_SIZE = 3000
@@ -13,7 +12,7 @@ MAX_REDUCE_INPUT_CHARS = 12000
 
 
 def get_llm():
-    return ChatMistralAI(model="mistral-small-latest", mistral_api_key=os.getenv("MISTRAL_API_KEY"), temperature=0.3)
+    return cached_llm(0.3)
 
 
 def _bounded(text: str) -> str:
@@ -62,7 +61,7 @@ def summarize(transcript: str) -> str:
     if not chunks:
         return "No transcript available to summarize."
 
-    chunk_summaries = [map_chain.invoke({"text": chunk}) for chunk in chunks]
+    chunk_summaries = [invoke_with_retry(map_chain, {"text": chunk}) for chunk in chunks]
     combined = _join_bounded(chunk_summaries, MAX_REDUCE_INPUT_CHARS)
 
     reduce_prompt = ChatPromptTemplate.from_messages([
@@ -72,7 +71,7 @@ def summarize(transcript: str) -> str:
         ("human", "{text}"),
     ])
     reduce_chain = RunnablePassthrough() | RunnableLambda(lambda x: {"text": x}) | reduce_prompt | llm | StrOutputParser()
-    return reduce_chain.invoke(combined)
+    return invoke_with_retry(reduce_chain, combined)
 
 
 def generate_title(transcript: str) -> str:
@@ -89,5 +88,5 @@ def generate_title(transcript: str) -> str:
         | llm
         | StrOutputParser()
     )
-    title = title_chain.invoke(transcript[:2000]).strip().strip('"')
+    title = invoke_with_retry(title_chain, transcript[:2000]).strip().strip('"')
     return title[:120] or "Untitled video"

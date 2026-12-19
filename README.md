@@ -25,6 +25,26 @@ data — while a small Python microservice does the actual AI work and is
 treated as an internal implementation detail, the same way you'd treat any
 external inference service.
 
+## Supported content and languages
+
+Reel is built primarily for **meeting recordings**: transcripts, summaries,
+action items, decisions, open questions, and cited chat grounded in what was
+said. Lectures, tutorials and podcasts can still be processed for transcript,
+summary and factual chat, but action items and decisions are shown only when
+they are explicitly stated in the recording.
+
+| Source language | Transcription engine | Output language |
+| --- | --- | --- |
+| English | Whisper (local) | English |
+| Hinglish (Hindi-English mix) | Sarvam speech-to-text translation | English |
+
+Hinglish input is **not** translated into Hindi output; it is transcribed and
+translated directly into English. The service exposes its content scope,
+language profiles, model names, prompt/vector-schema versions and bounded
+limits through the internal `GET /capabilities` endpoint. Provider calls retry
+transient errors within a configured bound, LLM instances are cached by
+temperature, and local Whisper inference is limited by `MAX_LOCAL_INFERENCE`.
+
 ### Request flow for a new video
 
 1. Client uploads a file or pastes a YouTube URL → `POST /api/videos`.

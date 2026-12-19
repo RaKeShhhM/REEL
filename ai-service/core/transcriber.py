@@ -1,6 +1,7 @@
 import whisper
 import os
 import requests
+import threading
 from pydub import AudioSegment
 
 # Sarvam's sync STT-translate API rejects audio longer than 30s.
@@ -9,6 +10,8 @@ SARVAM_PIECE_SECONDS = 25
 
 
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
+MAX_LOCAL_INFERENCE = int(os.getenv("MAX_LOCAL_INFERENCE", "1"))
+_local_inference_slots = threading.BoundedSemaphore(MAX_LOCAL_INFERENCE)
 
 
 SARVAM_API_KEY = os.getenv("SARVAM_API_KEY")
@@ -46,9 +49,9 @@ def _segments(result, offset=0.0):
 
 def transcribe_chunk_whisper(chunk_path: str, offset: float = 0.0) -> dict:
 
-    model = load_model()  
-
-    result = model.transcribe(chunk_path, task="transcribe")  
+    with _local_inference_slots:
+        model = load_model()
+        result = model.transcribe(chunk_path, task="transcribe")
     segments = _segments(result, offset)
     text = (result.get("text") or " ".join(segment["text"] for segment in segments)).strip()
     return {"text": text, "segments": segments}

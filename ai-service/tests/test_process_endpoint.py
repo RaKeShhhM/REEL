@@ -62,6 +62,20 @@ class ProcessEndpointTests(unittest.TestCase):
         self.worker.assert_not_called()
         self.rag.load_rag_chain.assert_not_called()
 
+    def test_capabilities_expose_meeting_scope_languages_and_versions(self):
+        response = self.client.get("/capabilities")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["contentType"], "meeting")
+        self.assertIn("english", data["languages"])
+        self.assertIn("hinglish", data["languages"])
+        self.assertEqual(data["languages"]["hinglish"]["outputLanguage"], "English")
+        self.assertTrue(data["languages"]["hinglish"]["translatedToEnglish"])
+        self.assertIn("prompt", data["versions"])
+        self.assertIn("vectorSchema", data["versions"])
+        self.assertIn("embedding", data["models"])
+        self.assertEqual(data["limits"]["providerAttempts"], 3)
+
     def test_model_and_chroma_options_cannot_reach_worker_or_ask(self):
         for field in ("model_name", "embedding_function", "configuration", "trust_remote_code", "host"):
             with self.subTest(field=field):

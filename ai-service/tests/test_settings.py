@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 BASE = Path(__file__).resolve().parents[1]
-KEYS = ["AI_ENV_FILE", "AI_SERVICE_SECRET", "EXPRESS_INTERNAL_URL", "MISTRAL_API_KEY", "SARVAM_API_KEY", "WHISPER_MODEL", "SARVAM_STT_MODEL", "UPLOAD_DIR", "DOWNLOAD_DIR", "VECTOR_DB_DIR", "MAX_UPLOAD_MB", "MAX_MEDIA_SECONDS", "MAX_AI_JOBS", "MAX_AI_ASKS"]
+KEYS = ["AI_ENV_FILE", "AI_SERVICE_SECRET", "EXPRESS_INTERNAL_URL", "MISTRAL_API_KEY", "SARVAM_API_KEY", "WHISPER_MODEL", "SARVAM_STT_MODEL", "MISTRAL_MODEL", "EMBEDDING_MODEL", "UPLOAD_DIR", "DOWNLOAD_DIR", "VECTOR_DB_DIR", "MAX_UPLOAD_MB", "MAX_MEDIA_SECONDS", "MAX_AI_JOBS", "MAX_AI_ASKS", "MAX_LOCAL_INFERENCE", "PROVIDER_ATTEMPTS"]
 SCRIPT = r'''
 import os, sys, types
 from unittest.mock import Mock
@@ -15,6 +15,10 @@ from settings import load_settings
 settings = load_settings()
 assert settings.whisper_model == os.environ.get("EXPECTED_MODEL", "tiny.en")
 assert settings.sarvam_model == "test-model:v1"
+assert settings.mistral_model == "mistral-small-latest"
+assert settings.embedding_model == "all-MiniLM-L6-v2"
+assert settings.max_local_inference == 1
+assert settings.provider_attempts == 3
 assert settings.max_media_seconds == 123
 assert "test-provider-key" not in repr(settings)
 assert "test-sarvam-key" not in repr(settings)
@@ -40,8 +44,10 @@ from utils import audio_processor, media_limits
 assert transcriber.WHISPER_MODEL == settings.whisper_model
 assert transcriber.SARVAM_API_KEY == "test-sarvam-key"
 assert transcriber.SARVAM_MODEL == settings.sarvam_model
+assert transcriber.MAX_LOCAL_INFERENCE == settings.max_local_inference
 assert audio_processor.DOWNLOAD_DIR == str(settings.download_dir)
 assert vector_store.CHROMA_BASE_DIR == str(settings.vector_db_dir)
+assert vector_store.EMBEDDING_MODEL == settings.embedding_model
 assert media_limits.MAX_SECONDS == 123
 assert not settings.vector_db_dir.exists()
 assert not settings.upload_dir.exists()
@@ -78,7 +84,7 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_invalid_configuration_fails_before_models_or_storage(self):
-        for key, value in [("AI_SERVICE_SECRET", ""), ("MISTRAL_API_KEY", "your_key"), ("SARVAM_API_KEY", "your_key"), ("WHISPER_MODEL", "unknown"), ("MAX_AI_JOBS", "abc"), ("MAX_AI_ASKS", "99"), ("UPLOAD_DIR", "")]:
+        for key, value in [("AI_SERVICE_SECRET", ""), ("MISTRAL_API_KEY", "your_key"), ("SARVAM_API_KEY", "your_key"), ("WHISPER_MODEL", "unknown"), ("SARVAM_STT_MODEL", "bad model"), ("MISTRAL_MODEL", "bad model"), ("EMBEDDING_MODEL", "bad model"), ("MAX_AI_JOBS", "abc"), ("MAX_AI_ASKS", "99"), ("MAX_LOCAL_INFERENCE", "0"), ("PROVIDER_ATTEMPTS", "5"), ("UPLOAD_DIR", "")]:
             with self.subTest(key=key), tempfile.TemporaryDirectory() as directory:
                 result = self.run_config(directory, {key: value}, 'from settings import load_settings; load_settings()')
                 self.assertNotEqual(result.returncode, 0)

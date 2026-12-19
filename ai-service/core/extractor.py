@@ -1,9 +1,8 @@
-from langchain_mistralai import ChatMistralAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from core.provider import cached_llm, invoke_with_retry
 import json
-import os
 import re
 
 
@@ -14,7 +13,7 @@ MAX_ITEMS = 12
 
 
 def get_llm():
-    return ChatMistralAI(model="mistral-small-latest", mistral_api_key=os.getenv("MISTRAL_API_KEY"), temperature=0.1)
+    return cached_llm(0.1)
 
 
 def _bounded(text: str) -> str:
@@ -150,7 +149,8 @@ def extract_insights(transcript: str, segments=None) -> dict:
     llm = get_llm()
     prompt = ChatPromptTemplate.from_messages([
         ("system",
-         "You extract meeting/video insights from transcript text. "
+         "You extract insights from transcript text. The primary use case is meeting analysis. "
+         "For lectures, tutorials or podcasts, leave action_items and key_decisions empty unless commitments or decisions are explicitly stated. "
          "Return ONLY valid JSON with keys action_items, key_decisions, open_questions. "
          "action_items must be an array of objects: {\"text\": string, \"owner\": string|null, \"deadline\": string|null}. "
          "key_decisions must be an array of objects: {\"text\": string}. "
@@ -167,7 +167,7 @@ def extract_insights(transcript: str, segments=None) -> dict:
         parsed = None
         for _ in range(2):
             try:
-                raw = chain.invoke({"text": chunk})
+                raw = invoke_with_retry(chain, {"text": chunk}, attempts=2)
                 parsed = _validate_insights(_parse_json(raw), segments)
                 break
             except Exception:

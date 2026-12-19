@@ -11,11 +11,12 @@ from langchain_chroma import Chroma
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
+from core.metadata import embedding_model, VECTOR_SCHEMA_VERSION
 
 # Base directory that holds one Chroma collection per job, so concurrent
 # users/jobs never share or clobber each other's vectors.
 CHROMA_BASE_DIR = os.getenv("VECTOR_DB_DIR", "storage/vector_db")
-EMBEDDING_MODEL = "all-MiniLM-L6-v2"
+EMBEDDING_MODEL = embedding_model()
 
 _embeddings = None
 
@@ -89,13 +90,19 @@ def build_vector_store(transcript: str, job_id: str, index_attempt: str | None =
                 "start": float(group[0]["start"]),
                 "end": float(group[-1]["end"]),
                 "segment_ids": ",".join(str(item.get("id", "")) for item in group)[:1000],
+                "schema_version": VECTOR_SCHEMA_VERSION,
+                "embedding_model": EMBEDDING_MODEL,
             }))
     else:
         splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
         chunks = splitter.split_text(transcript)
         for i, chunk in enumerate(chunks):
             ids.append(f"chunk_{i}")
-            docs.append(Document(page_content=chunk, metadata={"chunk_index": i}))
+            docs.append(Document(page_content=chunk, metadata={
+                "chunk_index": i,
+                "schema_version": VECTOR_SCHEMA_VERSION,
+                "embedding_model": EMBEDDING_MODEL,
+            }))
 
     if not docs:
         raise ValueError("Cannot index an empty transcript")

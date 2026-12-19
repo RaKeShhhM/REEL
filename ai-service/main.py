@@ -20,6 +20,7 @@ SETTINGS = load_settings()
 INTERNAL_SETTINGS = SETTINGS.internal
 
 from core.rag_engine import ask_question, load_rag_chain
+from core.metadata import capabilities
 from utils.video_source import validate_video_source
 from utils.media_limits import MAX_SECONDS, MAX_AI_ASKS, EXTENSIONS, MediaRejected, copy_upload, inspect_media
 from utils.request_limits import ProcessLimitsMiddleware
@@ -54,6 +55,11 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/capabilities")
+def get_capabilities():
+    return capabilities()
 
 
 @app.post("/process")
