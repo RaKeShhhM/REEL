@@ -1,7 +1,7 @@
 import copy
 import importlib.util
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 import unittest
 
@@ -15,11 +15,13 @@ class AuditPolicyTests(unittest.TestCase):
     def setUp(self):
         self.policy = json.loads((SECURITY / "python-audit-policy.json").read_text())
         self.policy["exceptions"][0]["approved"] = True  # simulate explicit approval
+        self.reviewed = date.fromisoformat(self.policy["exceptions"][0]["reviewed_on"])
+        self.expires = date.fromisoformat(self.policy["exceptions"][0]["expires_on"])
         self.report = {"dependencies": [{"name": "chromadb", "version": "1.5.9", "vulns": [
             {"id": key, "fix_versions": []} for key in self.policy["exceptions"][0]["advisory_ids"]]}]}
 
-    def check(self, code=1, today=date(2026, 9, 28)):
-        return audit.evaluate(self.report, self.policy, code, today)
+    def check(self, code=1, today=None):
+        return audit.evaluate(self.report, self.policy, code, today or self.reviewed)
 
     def test_pending_approval_blocks_and_explicit_approval_accepts_only_reviewed_findings(self):
         self.policy["exceptions"][0]["approved"] = False
@@ -35,9 +37,9 @@ class AuditPolicyTests(unittest.TestCase):
         self.assertEqual(len(self.check()[1]), 3)
 
     def test_expiry_is_utc_date_boundary_and_cannot_be_extended_beyond_30_days(self):
-        self.assertEqual(self.check(today=date(2026, 10, 27))[1], [])
-        with self.assertRaises(ValueError): self.check(today=date(2026, 10, 28))
-        self.policy["exceptions"][0]["expires_on"] = "2027-01-01"
+        self.assertEqual(self.check(today=self.expires - timedelta(days=1))[1], [])
+        with self.assertRaises(ValueError): self.check(today=self.expires)
+        self.policy["exceptions"][0]["expires_on"] = (self.reviewed + timedelta(days=31)).isoformat()
         with self.assertRaises(ValueError): self.check()
 
     def test_version_change_missing_package_or_changed_scope_fails(self):
@@ -51,7 +53,7 @@ class AuditPolicyTests(unittest.TestCase):
         for code in (0, 2, -1):
             with self.subTest(code=code), self.assertRaises(ValueError): self.check(code)
         for report in ({}, {"dependencies": []}, {"dependencies": [{"name": "x", "skip_reason": "not found"}]}):
-            with self.assertRaises(ValueError): audit.evaluate(report, self.policy, 1, date(2026, 9, 28))
+            with self.assertRaises(ValueError): audit.evaluate(report, self.policy, 1, self.reviewed)
         self.report["dependencies"][0]["vulns"] = []
         with self.assertRaises(ValueError): self.check(1)
         self.assertEqual(self.check(0), ([], []))
@@ -61,7 +63,7 @@ class AuditPolicyTests(unittest.TestCase):
         self.assertEqual(len(self.check()[0]), 4)
         bad = copy.deepcopy(self.report)
         del bad["dependencies"][0]["vulns"][0]["fix_versions"]
-        with self.assertRaises(ValueError): audit.evaluate(bad, self.policy, 1, date(2026, 9, 28))
+        with self.assertRaises(ValueError): audit.evaluate(bad, self.policy, 1, self.reviewed)
 
 
 if __name__ == "__main__":

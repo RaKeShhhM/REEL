@@ -67,9 +67,17 @@ class InternalSecurityTests(unittest.TestCase):
 
     def test_vector_storage_rechecks_ids_before_filesystem_or_embeddings(self):
         modules = {}
-        for name, attribute in [("langchain_chroma", "Chroma"), ("langchain_community.embeddings", "HuggingFaceEmbeddings"), ("langchain_text_splitters", "RecursiveCharacterTextSplitter"), ("langchain_core.documents", "Document")]:
+        for name, attribute in [
+            ("chromadb", "PersistentClient"),
+            ("chromadb.errors", "NotFoundError"),
+            ("chromadb.config", "Settings"),
+            ("langchain_chroma", "Chroma"),
+            ("langchain_community.embeddings", "HuggingFaceEmbeddings"),
+            ("langchain_text_splitters", "RecursiveCharacterTextSplitter"),
+            ("langchain_core.documents", "Document"),
+        ]:
             modules[name] = types.ModuleType(name)
-            setattr(modules[name], attribute, Mock())
+            setattr(modules[name], attribute, type("NotFoundError", (Exception,), {}) if attribute == "NotFoundError" else Mock())
         with patch.dict(sys.modules, modules):
             spec = importlib.util.spec_from_file_location("vector_security_test", BASE / "core/vector_store.py")
             module = importlib.util.module_from_spec(spec)

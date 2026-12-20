@@ -2,7 +2,6 @@ import re
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from core.provider import cached_llm, invoke_with_retry
-from core.vector_store import build_vector_store, load_vector_store, get_retriever
 
 MAX_HISTORY_TURNS = 6
 MAX_HISTORY_CHARS = 6000
@@ -97,6 +96,7 @@ Do not invent facts, owners, deadlines, or citations.
 
 
 def build_rag_chain(transcript: str, job_id: str, index_attempt: str | None = None, ensure_active=None, segments=None):
+    from core.vector_store import build_vector_store, get_retriever
 
     vector_store = build_vector_store(transcript, job_id, index_attempt, ensure_active=ensure_active, segments=segments)
 
@@ -108,6 +108,8 @@ def build_rag_chain(transcript: str, job_id: str, index_attempt: str | None = No
 
 
 def load_rag_chain(job_id: str, index_attempt: str | None = None):
+    from core.vector_store import load_vector_store, get_retriever
+
     vector_store = load_vector_store(job_id, index_attempt)
     retriever = get_retriever(vector_store)
     llm = get_llm()
