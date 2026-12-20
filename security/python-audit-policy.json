@@ -9,6 +9,15 @@
       "expires_on": "2027-01-19",
       "approved": true,
       "reason": "Re-reviewed on 20 December 2026 (chromadb 1.5.9 remains the latest release on PyPI with no fix versions listed). Embedded Rust client only; no Chroma HTTP server, RBAC provider or user-supplied embedding/model configuration. See security/chroma-review.md."
+    },
+    {
+      "package": "orjson",
+      "version": "3.13.0",
+      "advisory_ids": ["PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"],
+      "reviewed_on": "2026-12-20",
+      "expires_on": "2027-01-19",
+      "approved": true,
+      "reason": "Transitive dependency of chromadb==1.5.9 (orjson>=3.9.12); orjson 3.13.0 is the latest release on PyPI with no fix versions listed and older releases carry additional advisories. ai-service never calls orjson and the embedded Rust Chroma client does not invoke orjson.dumps or orjson.loads. See security/orjson-review.md."
     }
   ]
 }

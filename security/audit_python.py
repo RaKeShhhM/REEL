@@ -8,6 +8,10 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+REVIEWED_EXCEPTIONS = {
+    ("chromadb", "1.5.9"): frozenset({"PYSEC-2026-311", "PYSEC-2026-3813", "PYSEC-2026-3814", "PYSEC-2026-3815"}),
+    ("orjson", "3.13.0"): frozenset({"PYSEC-2026-4403", "PYSEC-2026-4404", "PYSEC-2026-4405", "PYSEC-2026-4406"}),
+}
 
 
 def evaluate(report, policy, scanner_exit, today=None):
@@ -23,14 +27,14 @@ def evaluate(report, policy, scanner_exit, today=None):
     rules = {}
     for rule in policy["exceptions"]:
         name, version = rule["package"], rule["version"]
-        if name != "chromadb" or version != "1.5.9" or name in rules:
+        expected = REVIEWED_EXCEPTIONS.get((name, version))
+        if expected is None or name in rules:
             raise ValueError("Unexpected or duplicate exception scope; review evaluator before broadening it.")
         reviewed, expires = date.fromisoformat(rule["reviewed_on"]), date.fromisoformat(rule["expires_on"])
         if reviewed > today or not 0 < (expires - reviewed).days <= 30 or today >= expires:
             raise ValueError("Exception review date invalid or expired; explicit re-review required.")
         if type(rule["approved"]) is not bool or not rule.get("reason"):
             raise ValueError("Exception requires an explicit approval flag and reason.")
-        expected = {"PYSEC-2026-311", "PYSEC-2026-3813", "PYSEC-2026-3814", "PYSEC-2026-3815"}
         if set(rule["advisory_ids"]) != expected:
             raise ValueError("Advisory scope changed; review evaluator before broadening it.")
         rules[name] = rule
@@ -81,8 +85,10 @@ def main():
         except (ValueError, TypeError, KeyError) as error:
             print(f"Audit gate failed closed: {error}", file=sys.stderr)
             return 2
+    expiry_by_package = {rule["package"]: rule["expires_on"] for rule in policy["exceptions"]}
     for finding in accepted:
-        print(f"ACCEPTED TEMPORARILY (not patched): {finding}; expires {policy['exceptions'][0]['expires_on']}")
+        package = finding.split("==", 1)[0]
+        print(f"ACCEPTED TEMPORARILY (not patched): {finding}; expires {expiry_by_package[package]}")
     for finding in rejected:
         print(f"BLOCKED: {finding}")
     if rejected:
