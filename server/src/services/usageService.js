@@ -51,6 +51,14 @@ export function createUsageService(model = ResourceUsage, config = limits, clock
       const result = await model.findOneAndUpdate({ _id: String(user), $expr: { $lt: [e.questions, config.dailyQuestions] } },
         [{ $set: { day: e.day, secondsReserved: e.seconds, questions: { $add: [e.questions, 1] } } }], { new: true });
       if (!result) throw new ApiError(429, "Daily question budget reached. It resets at midnight UTC.");
+      return e.day;
+    },
+    async refundQuestion(user, day) {
+      if (!day) return;
+      await model.updateOne(
+        { _id: String(user), day: String(day), questions: { $gt: 0 } },
+        { $inc: { questions: -1 } },
+      );
     },
   };
 }

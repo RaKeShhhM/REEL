@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
+
 export function requestLogger(req, res, next) {
-  const requestId = req.get("X-Request-ID")?.trim() || randomUUID();
+  const rawId = req.get("X-Request-ID")?.trim();
+  const requestId = rawId && REQUEST_ID_PATTERN.test(rawId) ? rawId : randomUUID();
   req.requestId = requestId;
   res.set("X-Request-ID", requestId);
   const started = Date.now();

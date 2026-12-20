@@ -27,6 +27,7 @@ from bson import ObjectId
 from pipeline import run_pipeline_job
 from utils.callback_delivery import event_update, delivery_loop, retry_blocked
 from utils.deletion import cleanup_one, expire_jobs, reconcile_stale_scratch, reconcile_orphan_media
+from utils.media_limits import MediaRejected
 
 LOG = logging.getLogger("ai-worker")
 STOP = threading.Event()
@@ -273,11 +274,17 @@ def process_one(db, collection, job):
             raise RuntimeError("pipeline_failed")
     except Exception as exc:
         attempts = int(job["execution"].get("attempts", 1))
-        terminal = attempts >= int(job["execution"].get("maxAttempts", MAX_ATTEMPTS))
+        rejected = isinstance(exc, MediaRejected)
+        terminal = rejected or attempts >= int(job["execution"].get("maxAttempts", MAX_ATTEMPTS))
+        error_message = (
+            str(exc)[:300]
+            if rejected
+            else ("AI processing failed after bounded retries." if terminal else "AI processing will retry.")
+        )
         fields = {
             "status": "failed" if terminal else "queued",
             "stage": "error" if terminal else "queued",
-            "error": "AI processing failed after bounded retries." if terminal else "AI processing will retry.",
+            "error": error_message,
             "execution.lastError": type(exc).__name__,
             "execution.checkpoint": "failed" if terminal else job["execution"].get("checkpoint", "queued"),
         }

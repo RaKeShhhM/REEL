@@ -24,6 +24,9 @@ export function decodeCursor(value) {
     if (!decoded.createdAt || !mongoose.isValidObjectId(decoded.id)) throw new Error("invalid cursor");
     const createdAt = new Date(decoded.createdAt);
     if (Number.isNaN(createdAt.getTime())) throw new Error("invalid cursor");
+    if (decoded.sequence !== undefined && !Number.isSafeInteger(decoded.sequence)) {
+      throw new Error("invalid cursor");
+    }
     return { createdAt, id: new mongoose.Types.ObjectId(decoded.id), sequence: decoded.sequence };
   } catch {
     throw new ApiError(400, "Invalid cursor.", "INVALID_REQUEST");

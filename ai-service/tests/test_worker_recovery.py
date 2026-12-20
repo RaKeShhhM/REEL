@@ -130,3 +130,25 @@ class WorkerRecoveryTests(unittest.TestCase):
         self.assertEqual(query["execution.attemptId"], "attempt-1")
         self.assertEqual(change["$set"]["delivery"]["state"], "pending")
         self.assertEqual(change["$inc"]["progressVersion"], 1)
+
+    def test_media_rejection_is_terminal_with_exact_reason(self):
+        job = {
+            "_id": "job-1",
+            "status": "processing",
+            "sourceType": "youtube",
+            "sourceValue": "https://www.youtube.com/watch?v=BaW_jenozKc",
+            "language": "english",
+            "execution": {"attempts": 1, "maxAttempts": 3, "attemptId": "attempt-1", "checkpoint": "downloading_audio"},
+        }
+        collection = FakeCollection([job])
+        self.worker.STOP.clear()
+        reason = "Video exceeds the 60-minute processing limit."
+        with patch.object(self.worker, "run_pipeline_job", side_effect=self.worker.MediaRejected(reason, 413)):
+            self.worker.process_one(Mock(), collection, job)
+        terminal_update = next(
+            change for _query, change in reversed(collection.updates)
+            if change.get("$set", {}).get("status")
+        )
+        self.assertEqual(terminal_update["$set"]["status"], "failed")
+        self.assertEqual(terminal_update["$set"]["stage"], "error")
+        self.assertEqual(terminal_update["$set"]["error"], reason)

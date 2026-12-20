@@ -38,11 +38,14 @@ def text_setting(name, default=None, *, optional=False):
 @dataclass(frozen=True)
 class Settings:
     internal: InternalSettings
-    mistral_api_key: str = field(repr=False)
+    llm_provider: str
+    mistral_api_key: str | None = field(repr=False)
+    gemini_api_key: str | None = field(repr=False)
     sarvam_api_key: str | None = field(repr=False)
     whisper_model: str
     sarvam_model: str
     mistral_model: str
+    gemini_model: str
     embedding_model: str
     upload_dir: Path
     download_dir: Path
@@ -63,7 +66,15 @@ def load_settings():
         raise RuntimeError("AI_ENV_FILE must name an existing absolute file path.")
     load_dotenv(env_file, override=False)
     internal = load_internal_settings()
-    mistral = text_setting("MISTRAL_API_KEY")
+    raw_provider = os.getenv("LLM_PROVIDER")
+    if raw_provider:
+        llm_provider = text_setting("LLM_PROVIDER").lower()
+    else:
+        llm_provider = "gemini" if os.getenv("GEMINI_API_KEY") else "mistral"
+    if llm_provider not in {"gemini", "mistral"}:
+        raise RuntimeError("LLM_PROVIDER must be gemini or mistral.")
+    mistral = text_setting("MISTRAL_API_KEY", optional=(llm_provider != "mistral"))
+    gemini = text_setting("GEMINI_API_KEY", optional=(llm_provider != "gemini"))
     sarvam = text_setting("SARVAM_API_KEY", optional=True)
     whisper = text_setting("WHISPER_MODEL", "small")
     if whisper not in {"tiny", "tiny.en", "base", "base.en", "small", "small.en", "medium", "medium.en", "large", "large-v1", "large-v2", "large-v3", "large-v3-turbo", "turbo"}:
@@ -74,6 +85,9 @@ def load_settings():
     mistral_model = text_setting("MISTRAL_MODEL", "mistral-small-latest")
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,99}", mistral_model):
         raise RuntimeError("MISTRAL_MODEL must be a bounded provider model name.")
+    gemini_model = text_setting("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,99}", gemini_model):
+        raise RuntimeError("GEMINI_MODEL must be a bounded provider model name.")
     embedding_model = text_setting("EMBEDDING_MODEL", "all-MiniLM-L6-v2")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,127}", embedding_model):
         raise RuntimeError("Invalid EMBEDDING_MODEL.")
@@ -97,8 +111,8 @@ def load_settings():
     # are created here; invalid configuration stops before filesystem side effects.
     for name, path in zip(["UPLOAD_DIR", "DOWNLOAD_DIR", "VECTOR_DB_DIR"], paths):
         os.environ[name] = str(path)
-    for name, value in [("MISTRAL_MODEL", mistral_model), ("EMBEDDING_MODEL", embedding_model),
+    for name, value in [("LLM_PROVIDER", llm_provider), ("MISTRAL_MODEL", mistral_model), ("GEMINI_MODEL", gemini_model), ("EMBEDDING_MODEL", embedding_model),
                         ("MAX_LOCAL_INFERENCE", str(local_inference)), ("PROVIDER_ATTEMPTS", str(provider_attempts))]:
         os.environ[name] = value
-    return Settings(internal, mistral, sarvam, whisper, sarvam_model, mistral_model, embedding_model,
+    return Settings(internal, llm_provider, mistral, gemini, sarvam, whisper, sarvam_model, mistral_model, gemini_model, embedding_model,
                     *paths, *limits, local_inference, provider_attempts)

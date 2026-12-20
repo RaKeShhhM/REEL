@@ -90,24 +90,55 @@ export const getJob = asyncHandler(async (req, res) => {
   res.json({ job });
 });
 
+function safeDispositionFilename(value) {
+  const cleaned = String(value || "media")
+    .replace(/[\x00-\x1f\x7f"\\;/]/g, "")
+    .trim();
+  return cleaned || "media";
+}
+
 export const streamJobMedia = asyncHandler(async (req, res) => {
   const job = await Job.findOne({ _id: jobId(req.params.id), user: req.userId }).select("status sourceType sourceArtifact");
   if (!job || job.status === "deleted") throw new ApiError(404, "Job not found");
   if (job.sourceType !== "upload" || !job.sourceArtifact?.fileId) {
     throw new ApiError(404, "No uploaded media is available for this job.", "MEDIA_UNAVAILABLE");
   }
-  const range = req.range(job.sourceArtifact.size || undefined);
-  const selected = Array.isArray(range) && range.type === "bytes" ? range[0] : null;
+  const declaredSize = job.sourceArtifact.size;
+  const range = typeof declaredSize === "number" ? req.range(declaredSize) : undefined;
+  if (range === -1) {
+    return res.status(416).set("Content-Range", `bytes */${declaredSize}`).end();
+  }
+  const selected = Array.isArray(range) && range.type === "bytes" && range.length > 0 ? range[0] : null;
   const file = await openJobUploadStream(job.sourceArtifact.fileId, selected).catch(() => {
     throw new ApiError(404, "Uploaded media is unavailable.", "MEDIA_UNAVAILABLE");
   });
+  const disposition = `inline; filename="${safeDispositionFilename(file.filename)}"`;
+  if (file.size === 0) {
+    if (selected || req.headers.range) {
+      file.stream?.destroy();
+      return res.status(416).set("Content-Range", "bytes */0").end();
+    }
+    res.status(200).set({
+      "Content-Type": file.contentType,
+      "Content-Length": "0",
+      "Accept-Ranges": "bytes",
+      "Content-Disposition": disposition,
+      "X-Content-Type-Options": "nosniff",
+    });
+    file.stream?.destroy();
+    return res.end();
+  }
   res.status(selected ? 206 : 200);
   res.set({
     "Content-Type": file.contentType,
     "Content-Length": String(file.end - file.start + 1),
     "Accept-Ranges": "bytes",
-    "Content-Disposition": `inline; filename="${String(file.filename || "media").replace(/"/g, "")}"`,
+    "Content-Disposition": disposition,
+    "X-Content-Type-Options": "nosniff",
     ...(selected ? { "Content-Range": `bytes ${file.start}-${file.end}/${file.size}` } : {}),
+  });
+  res.on("close", () => {
+    if (!res.writableEnded) file.stream.destroy();
   });
   file.stream.on("error", () => { if (!res.headersSent) res.status(500); res.end(); });
   file.stream.pipe(res);
@@ -151,15 +182,17 @@ export const listChat = asyncHandler(async (req, res) => {
   if (!job || job.status === "deleted")
     throw new ApiError(404, "Job not found");
   await migrateLegacyChat(job);
-  const messageCursor =
-    cursor?.sequence !== undefined
-      ? {
-          $or: [
-            { sequence: { $lt: cursor.sequence } },
-            { sequence: cursor.sequence, _id: { $lt: cursor.id } },
-          ],
-        }
-      : pageWindow(cursor);
+  if (cursor && cursor.sequence === undefined) {
+    throw new ApiError(400, "Invalid chat cursor.", "INVALID_REQUEST");
+  }
+  const messageCursor = cursor
+    ? {
+        $or: [
+          { sequence: { $lt: cursor.sequence } },
+          { sequence: cursor.sequence, _id: { $lt: cursor.id } },
+        ],
+      }
+    : {};
   const filter = { job: job._id, user: req.userId, ...messageCursor };
   const messages = await ChatMessage.find(filter)
     .sort({ sequence: -1, _id: -1 })
@@ -323,11 +356,20 @@ export const cancelJob = asyncHandler(async (req, res) => {
 export const askQuestion = asyncHandler(async (req, res) => {
   const question = questionInput(req.body);
 
-  const job = await Job.findOne({
-    _id: jobId(req.params.id),
-    user: req.userId,
-  });
-  if (!job) throw new ApiError(404, "Job not found");
+  const job = await Job.findOne(
+    { _id: jobId(req.params.id), user: req.userId },
+    "user status indexAttempt chat",
+  );
+  if (!job || ["deleting", "deleted"].includes(job.status)) {
+    throw new ApiError(404, "Job not found");
+  }
+  if (["failed", "cancelled"].includes(job.status)) {
+    throw new ApiError(
+      409,
+      "Chat is unavailable because this job did not complete.",
+      "INVALID_JOB_TRANSITION",
+    );
+  }
   if (job.status !== "completed") {
     throw new ApiError(
       400,
@@ -337,7 +379,9 @@ export const askQuestion = asyncHandler(async (req, res) => {
   await migrateLegacyChat(job);
   const history = await loadRecentChatHistory(ChatMessage, job._id, req.userId);
 
-  await usage.reserveQuestion(req.userId);
+  const reservedDay = await usage.reserveQuestion(req.userId);
+  const refund = () =>
+    usage.refundQuestion(req.userId, reservedDay).catch(() => {});
   let ai;
   try {
     ai = await askAiService(
@@ -347,6 +391,7 @@ export const askQuestion = asyncHandler(async (req, res) => {
       history,
     );
   } catch (err) {
+    await refund();
     if (
       err.response?.status === 409 &&
       err.response.data?.code === "INDEX_REBUILD_REQUIRED"
@@ -366,26 +411,33 @@ export const askQuestion = asyncHandler(async (req, res) => {
     );
   }
 
-  const counter = await Job.findOneAndUpdate(
-    { _id: job._id, user: req.userId, status: "completed" },
-    { $inc: { chatSequence: 1 } },
-    { new: true, select: "chatSequence" },
-  );
-  if (!counter)
-    throw new ApiError(
-      409,
-      "This job was deleted while the answer was being prepared.",
-      "JOB_DELETING",
+  let message;
+  try {
+    const counter = await Job.findOneAndUpdate(
+      { _id: job._id, user: req.userId, status: "completed" },
+      { $inc: { chatSequence: 1 } },
+      { new: true, select: "chatSequence" },
     );
-  const message = await ChatMessage.create({
-    messageId: randomUUID(),
-    job: job._id,
-    user: req.userId,
-    sequence: counter.chatSequence,
-    question: question.trim(),
-    answer: ai.answer,
-    citations: ai.citations || [],
-  });
+    if (!counter) {
+      throw new ApiError(
+        409,
+        "This job was deleted while the answer was being prepared.",
+        "JOB_DELETING",
+      );
+    }
+    message = await ChatMessage.create({
+      messageId: randomUUID(),
+      job: job._id,
+      user: req.userId,
+      sequence: counter.chatSequence,
+      question: question.trim(),
+      answer: ai.answer,
+      citations: ai.citations || [],
+    });
+  } catch (err) {
+    await refund();
+    throw err;
+  }
   res.json({ answer: ai.answer, citations: ai.citations || [], message });
 });
 

@@ -3,6 +3,7 @@ import { createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { stat } from "node:fs/promises";
 import mongoose from "mongoose";
+import { ApiError } from "../utils/ApiError.js";
 
 const BUCKET_NAME = "jobMedia";
 
@@ -11,10 +12,10 @@ function bucket() {
   return new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: BUCKET_NAME });
 }
 
-export async function storeJobUpload({ path, filename, contentType }) {
+export async function storeJobUpload({ path, filename, contentType, sha256 }) {
   const [metadata, digest] = await Promise.all([
     stat(path),
-    new Promise((resolve, reject) => {
+    sha256 ? Promise.resolve(sha256) : new Promise((resolve, reject) => {
       const hash = createHash("sha256");
       const input = createReadStream(path);
       input.on("data", chunk => hash.update(chunk));
@@ -45,10 +46,14 @@ export async function storeJobUpload({ path, filename, contentType }) {
 }
 
 export async function cloneJobUpload(artifact) {
-  if (!artifact?.fileId || artifact.bucket !== BUCKET_NAME) throw new Error("Source media unavailable");
+  if (!artifact?.fileId || artifact.bucket !== BUCKET_NAME) {
+    throw new ApiError(409, "The original upload is unavailable. Upload the file again.", "SOURCE_UNAVAILABLE");
+  }
   const sourceId = new mongoose.Types.ObjectId(artifact.fileId);
   const exists = await mongoose.connection.db.collection(`${BUCKET_NAME}.files`).findOne({ _id: sourceId }, { projection: { _id: 1 } });
-  if (!exists) throw new Error("Source media unavailable");
+  if (!exists) {
+    throw new ApiError(409, "The original upload is unavailable. Upload the file again.", "SOURCE_UNAVAILABLE");
+  }
   const id = new mongoose.Types.ObjectId();
   const output = bucket().openUploadStreamWithId(id, artifact.filename, {
     contentType: artifact.contentType, metadata: { owner: "job", purpose: "processing-input" },
@@ -74,6 +79,9 @@ export async function openJobUploadStream(fileId, range) {
   if (!file) throw new Error("Source media unavailable");
   const size = file.length;
   const type = file.contentType || "application/octet-stream";
+  if (size === 0) {
+    return { stream: null, start: 0, end: -1, size: 0, contentType: type, filename: file.filename };
+  }
   let start = 0;
   let end = size - 1;
   if (range && typeof range.start === "number") start = Math.max(0, Math.min(range.start, end));

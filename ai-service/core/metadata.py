@@ -27,15 +27,21 @@ SUPPORTED_LANGUAGES = {
 
 
 def capabilities():
+    provider = (os.getenv("LLM_PROVIDER") or ("gemini" if os.getenv("GEMINI_API_KEY") else "mistral")).strip().lower()
+    models = {
+        "whisper": os.getenv("WHISPER_MODEL", "small"),
+        "sarvam": os.getenv("SARVAM_STT_MODEL", "saaras:v2.5"),
+        "embedding": embedding_model(),
+    }
+    if provider == "gemini":
+        models["gemini"] = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    else:
+        models["mistral"] = os.getenv("MISTRAL_MODEL", "mistral-small-latest")
     return {
         "contentType": PRIMARY_CONTENT_TYPE,
+        "llmProvider": provider,
         "languages": SUPPORTED_LANGUAGES,
-        "models": {
-            "mistral": os.getenv("MISTRAL_MODEL", "mistral-small-latest"),
-            "whisper": os.getenv("WHISPER_MODEL", "small"),
-            "sarvam": os.getenv("SARVAM_STT_MODEL", "saaras:v2.5"),
-            "embedding": embedding_model(),
-        },
+        "models": models,
         "versions": {
             "prompt": PROMPT_VERSION,
             "vectorSchema": VECTOR_SCHEMA_VERSION,

@@ -26,6 +26,28 @@ export function authInput(body, registration = false) {
   if (Buffer.byteLength(password, "utf8") > 72) invalid("Password must not exceed 72 UTF-8 bytes.");
   return { email, password, ...(registration ? { name: string(body.name, "name", 100) } : {}) };
 }
+function newPassword(value, field = "password") {
+  const password = string(value, field, 72, 6, false);
+  if (Buffer.byteLength(password, "utf8") > 72) invalid("Password must not exceed 72 UTF-8 bytes.");
+  return password;
+}
+export function forgotPasswordInput(body) {
+  object(body, ["email"]);
+  const email = string(body.email, "email", 254).toLowerCase();
+  if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) invalid("Provide a valid email address.");
+  return { email };
+}
+export function resetPasswordInput(body) {
+  object(body, ["token", "password"]);
+  const token = string(body.token, "token", 256, 16, true);
+  return { token, password: newPassword(body.password) };
+}
+export function changePasswordInput(body) {
+  object(body, ["currentPassword", "newPassword"]);
+  const currentPassword = string(body.currentPassword, "currentPassword", 72, 1, false);
+  if (Buffer.byteLength(currentPassword, "utf8") > 72) invalid("Password must not exceed 72 UTF-8 bytes.");
+  return { currentPassword, newPassword: newPassword(body.newPassword, "newPassword") };
+}
 export function sourceInput(body, file) {
   object(body, ["youtubeUrl", "language"]);
   const language = body.language === undefined ? "english" : body.language;

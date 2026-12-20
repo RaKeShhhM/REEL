@@ -1,0 +1,10 @@
+.env
+.env.*
+node_modules
+test
+test-support
+scripts
+.git
+.gitignore
+*.log
+npm-debug.log*

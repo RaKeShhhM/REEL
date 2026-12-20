@@ -24,6 +24,7 @@ langchain-core>=0.2.0
 langchain-community>=0.2.0
 langchain-mistralai>=0.1.0
 mistralai>=0.4.0
+langchain-google-genai>=4.0.0
 
 # ── RAG Pipeline ───────────────────────────────────────────────────────────
 langchain-chroma==1.1.0        # reviewed adapter; embedded-only configuration
@@ -38,3 +39,5 @@ langchain-text-splitters>=0.2.0
 python-dotenv>=1.0.0
 numpy>=1.26.0
 tqdm>=4.66.0
+
+audioop-lts; python_version >= "3.13"

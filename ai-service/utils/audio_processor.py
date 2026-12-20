@@ -29,10 +29,17 @@ def youtube_filter(info, *, incomplete=False, max_seconds=MAX_SECONDS):
 def download_youtube_audio(url: str, *, output_dir, max_seconds=MAX_SECONDS) -> str:
     url = normalize_youtube_url(url)
     downloaded_paths = []
+    filter_reasons = []
 
     def check_bytes(progress):
         if progress.get("downloaded_bytes", 0) > MAX_BYTES:
             raise MediaRejected("Video exceeds the download size limit.", 413)
+
+    def match_filter(info, *, incomplete=False):
+        reason = youtube_filter(info, incomplete=incomplete, max_seconds=max_seconds)
+        if reason:
+            filter_reasons.append(reason)
+        return reason
 
     options = {
         "format": "bestaudio[protocol=https]/best[protocol=https]", "proxy": "",
@@ -41,12 +48,14 @@ def download_youtube_audio(url: str, *, output_dir, max_seconds=MAX_SECONDS) -> 
         "post_hooks": [downloaded_paths.append], "progress_hooks": [check_bytes],
         "max_filesize": MAX_BYTES, "socket_timeout": 15, "retries": 2,
         "buffersize": 65536, "noresizebuffer": True,
-        "match_filter": lambda info, *, incomplete=False: youtube_filter(info, incomplete=incomplete, max_seconds=max_seconds),
+        "match_filter": match_filter,
         "quiet": True,
     }
     with RestrictedYoutubeDL(options) as ydl:
         ydl.extract_info(url, download=True, ie_key="Youtube")
     if not downloaded_paths or not os.path.isfile(downloaded_paths[-1]):
+        if filter_reasons:
+            raise MediaRejected(filter_reasons[-1], 413)
         raise RuntimeError("YouTube download did not produce an audio file (check duration, size and availability).")
     final_path = Path(downloaded_paths[-1]).resolve()
     if final_path.parent != Path(output_dir).resolve():

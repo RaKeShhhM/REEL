@@ -152,9 +152,9 @@ def extract_insights(transcript: str, segments=None) -> dict:
          "You extract insights from transcript text. The primary use case is meeting analysis. "
          "For lectures, tutorials or podcasts, leave action_items and key_decisions empty unless commitments or decisions are explicitly stated. "
          "Return ONLY valid JSON with keys action_items, key_decisions, open_questions. "
-         "action_items must be an array of objects: {\"text\": string, \"owner\": string|null, \"deadline\": string|null}. "
-         "key_decisions must be an array of objects: {\"text\": string}. "
-         "open_questions must be an array of objects: {\"text\": string}. "
+         "action_items must be an array of objects: {{\"text\": string, \"owner\": string|null, \"deadline\": string|null}}. "
+         "key_decisions must be an array of objects: {{\"text\": string}}. "
+         "open_questions must be an array of objects: {{\"text\": string}}. "
          "Only include information explicitly supported by the transcript. "
          "Do not guess owners or deadlines; use null when not explicitly stated. "
          "If none are found for a category, return an empty array."),

@@ -25,29 +25,34 @@ export default function Login() {
   }
 
   return (
-    <div className="container" style={{ maxWidth: 420, paddingTop: 96 }}>
-      <h2 style={{ fontSize: 26, marginBottom: 24 }}>Welcome back</h2>
-      <form className="card" onSubmit={handleSubmit}>
+    <div className="container auth-shell">
+      <div className="auth-brand">
+        <span className="brand-mark" aria-hidden="true">R</span>
+        <span>Sign in to your workspace</span>
+      </div>
+      <h2 className="page-title" style={{ marginBottom: 8 }}>Welcome back</h2>
+      <p className="page-subtitle" style={{ marginBottom: 24 }}>Pick up where you left off with your videos and chats.</p>
+      <form className="card auth-card" onSubmit={handleSubmit}>
         {error && <div className="error-banner">{error}</div>}
         <div className="field">
           <label htmlFor="email">Email</label>
           <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div className="field">
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <label htmlFor="password">Password</label>
+            <Link to="/forgot-password" style={{ color: "var(--accent)", fontSize: 13, fontWeight: 500 }}>
+              Forgot password?
+            </Link>
+          </div>
+          <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
-        <button className="btn btn-primary" type="submit" disabled={submitting} style={{ width: "100%" }}>
+        <button className="btn btn-primary" type="submit" disabled={submitting} style={{ width: "100%", marginTop: 6 }}>
           {submitting ? "Logging in..." : "Log in"}
         </button>
       </form>
-      <p className="dim" style={{ marginTop: 16, fontSize: 14 }}>
-        No account yet? <Link to="/register" style={{ color: "var(--accent)" }}>Create one</Link>
+      <p className="dim" style={{ marginTop: 18, fontSize: 14 }}>
+        No account yet? <Link to="/register" style={{ color: "var(--accent)", fontWeight: 500 }}>Create one</Link>
       </p>
     </div>
   );

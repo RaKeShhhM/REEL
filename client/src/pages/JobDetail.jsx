@@ -5,6 +5,8 @@ import { getSocket } from "../lib/socket";
 import VUProgress from "../components/VUProgress";
 import ChatPanel from "../components/ChatPanel";
 import ReactMarkdown from "react-markdown";
+import { useToast } from "../context/ToastContext";
+import { Skeleton } from "../components/AuthSkeleton";
 
 const TABS = [
   "summary",
@@ -30,31 +32,27 @@ function languageLabel(language) {
 function ContentBlock({ title, content, isMono = false }) {
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(content);
-      alert("Copied to clipboard");
+      await navigator.clipboard.writeText(content || "");
+      window.dispatchEvent(new CustomEvent("app:toast", { detail: { type: "success", message: "Copied to clipboard." } }));
     } catch (err) {
-      alert("Failed to copy");
+      window.dispatchEvent(new CustomEvent("app:toast", { detail: { type: "error", message: "Failed to copy." } }));
     }
+  };
+  const download = () => {
+    const blob = new Blob([content || ""], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
     <div className="card" style={{ marginBottom: 24, position: "relative" }}>
-      <div
-        style={{
-          position: "absolute",
-          top: 12,
-          right: 12,
-          display: "flex",
-          gap: 8,
-        }}
-      >
-        <button
-          className="btn"
-          style={{ padding: "4px 8px", fontSize: 11 }}
-          onClick={copy}
-        >
-          Copy
-        </button>
+      <div style={{ position: "absolute", top: 12, right: 12, display: "flex", gap: 8 }}>
+        <button className="btn" style={{ padding: "4px 8px", fontSize: 11 }} onClick={copy}>Copy</button>
+        <button className="btn" style={{ padding: "4px 8px", fontSize: 11 }} onClick={download}>Download</button>
       </div>
       <div
         style={{
@@ -87,6 +85,7 @@ export default function JobDetail() {
   const navigate = useNavigate();
   const retryKey = useRef(null);
   const mediaRef = useRef(null);
+  const toast = useToast();
   const [actionError, setActionError] = useState("");
   const [acting, setActing] = useState(false);
   const [job, setJob] = useState(null);
@@ -95,27 +94,31 @@ export default function JobDetail() {
   const [tab, setTab] = useState("summary");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   async function remove() {
     if (acting) return;
-    if (
-      job.status !== "deleting" &&
-      !window.confirm(
-        "Delete this video, transcript, chat and search index? This cannot be undone.",
-      )
-    )
+    if (job.status !== "deleting") {
+      setShowDeleteConfirm(true);
       return;
+    }
+    await confirmDelete();
+  }
+
+  async function confirmDelete() {
+    if (acting) return;
+    setShowDeleteConfirm(false);
     setActing(true);
     setActionError("");
     try {
       const { data } = await api.delete(`/videos/${id}`);
+      toast.success("Deletion requested.");
       if (data.job) setJob(data.job);
       else navigate("/");
     } catch (error) {
-      setActionError(
-        error.response?.data?.message ||
-          "Deletion could not be scheduled. Try again.",
-      );
+      const msg = error.response?.data?.message || "Deletion could not be scheduled. Try again.";
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setActing(false);
     }
@@ -131,16 +134,19 @@ export default function JobDetail() {
       const { data } = await api.post(
         `/videos/${id}/${action}`,
         {},
-        {
-          headers: { "Idempotency-Key": retryKey.current.key },
-        },
+        { headers: { "Idempotency-Key": retryKey.current.key } },
       );
-      if (action === "retry") navigate(`/jobs/${data.job._id}`);
-      else setJob(data.job);
+      if (action === "retry") {
+        toast.success("Retry submitted as a new job.");
+        navigate(`/jobs/${data.job._id}`);
+      } else {
+        toast.info("Cancellation requested.");
+        setJob(data.job);
+      }
     } catch (error) {
-      setActionError(
-        error.response?.data?.message || "Request interrupted. Try again.",
-      );
+      const msg = error.response?.data?.message || "Request interrupted. Try again.";
+      setActionError(msg);
+      toast.error(msg);
     } finally {
       setActing(false);
     }
@@ -254,8 +260,18 @@ export default function JobDetail() {
 
   if (loading) {
     return (
-      <div className="container" style={{ paddingTop: 60 }}>
-        <p className="dim">Loading video details...</p>
+      <div className="container" style={{ paddingTop: 40, paddingBottom: 80 }}>
+        <Skeleton width="45%" height={30} style={{ marginBottom: 10 }} />
+        <Skeleton width="60%" height={14} style={{ marginBottom: 24 }} />
+        <div className="card" style={{ marginBottom: 20 }}>
+          <Skeleton width="100%" height={18} style={{ marginBottom: 12 }} />
+          <Skeleton width="100%" height={12} style={{ marginBottom: 8 }} />
+          <Skeleton width="85%" height={12} />
+        </div>
+        <div className="card">
+          <Skeleton width="30%" height={18} style={{ marginBottom: 12 }} />
+          <Skeleton width="100%" height={90} />
+        </div>
       </div>
     );
   }
@@ -272,7 +288,7 @@ export default function JobDetail() {
             borderWidth: "1px",
           }}
         >
-          <p style={{ color: "var(--error-color)", marginBottom: 12 }}>
+          <p style={{ color: "var(--danger)", marginBottom: 12 }}>
             {error}
           </p>
           <button className="btn" onClick={() => window.location.reload()}>
@@ -319,6 +335,24 @@ export default function JobDetail() {
 
   return (
     <div className="container" style={{ paddingTop: 40, paddingBottom: 80 }}>
+      {showDeleteConfirm && (
+        <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="action-modal-title" onClick={() => !acting && setShowDeleteConfirm(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-icon" aria-hidden="true">!</div>
+            <p className="modal-eyebrow">{showDeleteConfirm === "cancel" ? "Confirm action" : "Destructive action"}</p>
+            <h3 id="action-modal-title" className="modal-title">{showDeleteConfirm === "cancel" ? "Cancel processing?" : "Delete this video?"}</h3>
+            <p className="dim modal-body">{showDeleteConfirm === "cancel" ? "The current processing run will be stopped. You can retry later as a new job." : "This will permanently remove the video, transcript, chat history, and search index. This can’t be undone."}</p>
+            <div className="modal-actions">
+              <button className="btn" onClick={() => setShowDeleteConfirm(false)} disabled={acting}>Keep as is</button>
+              {showDeleteConfirm === "cancel" ? (
+                <button className="btn btn-primary" onClick={() => { setShowDeleteConfirm(false); act("cancel"); }} disabled={acting}>{acting ? "Working..." : "Cancel processing"}</button>
+              ) : (
+                <button className="btn btn-danger" onClick={confirmDelete} disabled={acting}>{acting ? "Deleting..." : "Delete permanently"}</button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       <h2 style={{ fontSize: 24, marginBottom: 4, overflowWrap: "anywhere" }}>
         {job.title || "Deleting video"}
       </h2>
@@ -341,46 +375,17 @@ export default function JobDetail() {
       )}
 
       {actionError && <div className="error-banner">{actionError}</div>}
-      {job.status === "deleting" && (
-        <p className="dim">
-          Deleting stored media, transcript and search index. This may take a
-          moment.
-        </p>
-      )}
-      {job.status === "deleting" && job.deletion?.state === "failed" && (
-        <div className="error-banner">
-          Cleanup needs another attempt ({job.deletion.lastError}).
-        </div>
-      )}
-      {job.status !== "deleting" && (
-        <button className="btn" disabled={acting} onClick={remove}>
-          Delete video
-        </button>
-      )}
-      {job.status === "deleting" && job.deletion?.state === "failed" && (
-        <button className="btn" disabled={acting} onClick={remove}>
-          Retry deletion
-        </button>
-      )}
-      {isProcessing && job.stage !== "accepting" && (
-        <button className="btn" disabled={acting} onClick={() => act("cancel")}>
-          Cancel processing
-        </button>
-      )}
-      {["failed", "cancelled"].includes(job.status) && (
-        <button className="btn" disabled={acting} onClick={() => act("retry")}>
-          {acting ? "Starting..." : "Retry as a new job"}
-        </button>
-      )}
-      {job.status === "cancelled" && (
-        <p className="dim">Processing was cancelled.</p>
-      )}
+      <div className="detail-actions">
+        {job.status !== "deleting" && <button className="btn" disabled={acting} onClick={remove}>Delete video</button>}
+        {job.status === "deleting" && job.deletion?.state === "failed" && <button className="btn" disabled={acting} onClick={remove}>Retry deletion</button>}
+        {isProcessing && job.stage !== "accepting" && <button className="btn" disabled={acting} onClick={() => setShowDeleteConfirm("cancel")}>Cancel processing</button>}
+        {["failed", "cancelled"].includes(job.status) && <button className="btn btn-primary" disabled={acting} onClick={() => act("retry")}>{acting ? "Starting..." : "Retry as a new job"}</button>}
+      </div>
 
-      {job.status === "failed" && (
-        <div className="error-banner">
-          {job.error || "This job failed to process."}
-        </div>
-      )}
+      {job.status === "deleting" && <div className="card" style={{ marginBottom: 20 }}><p className="dim" style={{ margin: 0 }}>Deleting stored media, transcript and search index. This may take a moment.</p></div>}
+      {job.status === "deleting" && job.deletion?.state === "failed" && <div className="error-banner">Cleanup needs another attempt ({job.deletion.lastError}).</div>}
+      {job.status === "cancelled" && <div className="card" style={{ marginBottom: 20 }}><p style={{ margin: 0, fontWeight: 500 }}>Processing was cancelled.</p><p className="dim" style={{ margin: "6px 0 0", fontSize: 14 }}>You can retry this source as a new job.</p></div>}
+      {job.status === "failed" && <div className="error-banner" style={{ marginBottom: 20 }}>{job.error || "This job failed to process."}</div>}
 
       {job.sourceType === "upload" && mediaUrl && (
         <div className="card" style={{ marginBottom: 24 }}>

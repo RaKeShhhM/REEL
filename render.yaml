@@ -35,15 +35,18 @@ services:
     dockerfilePath: ./server/Dockerfile
     dockerContext: ./server
     plan: starter
+    healthCheckPath: /api/ready
     envVars:
+      - key: NODE_ENV
+        value: production
       - key: MONGO_URI
         sync: false
       - key: JWT_SECRET
         sync: false
       - key: JWT_EXPIRES_IN
-        value: 7d
-      - key: SELF_URL
-        sync: false   # set to this service's own Render URL after first deploy, e.g. https://ai-video-assistant-server.onrender.com
+        value: 15m
+      - key: REQUEST_TIMEOUT_MS
+        value: 600000
       - key: AI_SERVICE_URL
         sync: false   # http://<AI private service hostname>:8000; no public AI URL
       - key: INTERNAL_AI_SECRET
@@ -59,7 +62,7 @@ services:
   - type: web
     name: ai-video-assistant-client
     runtime: static
-    buildCommand: cd client && npm install && npm run build
+    buildCommand: cd client && npm ci && npm run build
     staticPublishPath: ./client/dist
     envVars:
       - key: VITE_API_URL

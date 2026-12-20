@@ -3,6 +3,7 @@ import api from "../lib/api";
 import { getSocket } from "../lib/socket";
 import JobCard from "../components/JobCard";
 import UploadForm from "../components/UploadForm";
+import { Skeleton } from "../components/AuthSkeleton";
 
 export default function Dashboard() {
   const [jobs, setJobs] = useState([]);
@@ -110,65 +111,63 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="container" style={{ paddingTop: 40, paddingBottom: 80 }}>
-      <div style={{ 
-        display: "grid", 
-        gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", 
-        gap: 32 
-      }}>
-        <div style={{ maxWidth: "1fr" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, gap: 16, flexWrap: "wrap" }}>
-            <h2 style={{ fontSize: 22, margin: 0 }}>Your videos</h2>
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <input 
-                className="card" 
-                style={{ padding: "6px 12px", fontSize: 14, border: "1px solid var(--border)" }} 
-                placeholder="Search titles..." 
-                value={search} 
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              <select 
-                className="card" 
-                style={{ padding: "6px 12px", fontSize: 14, border: "1px solid var(--border)" }} 
-                value={statusFilter} 
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="all">All Statuses</option>
-                <option value="queued">Queued</option>
-                <option value="processing">Processing</option>
-                <option value="completed">Completed</option>
-                <option value="failed">Failed</option>
-                <option value="cancelled">Cancelled</option>
-                <option value="deleting">Deleting</option>
-              </select>
-              <select 
-                className="card" 
-                style={{ padding: "6px 12px", fontSize: 14, border: "1px solid var(--border)" }} 
-                value={sort} 
-                onChange={(e) => setSort(e.target.value)}
-              >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-              </select>
+    <div className="container" style={{ paddingTop: 36, paddingBottom: 72 }}>
+      <div className="page-head">
+        <div>
+          <p className="modal-eyebrow" style={{ color: "var(--accent)" }}>Workspace</p>
+          <h2 className="page-title">Your videos</h2>
+          <p className="page-subtitle">Upload a recording, track processing, and chat with the transcript.</p>
+        </div>
+      </div>
+
+      <div className="dashboard-grid">
+        <div style={{ minWidth: 0 }}>
+          <div className="card" style={{ marginBottom: 18, padding: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+              <div>
+                <h3 className="section-title" style={{ marginBottom: 4 }}>Library</h3>
+                <p className="dim" style={{ margin: 0, fontSize: 13 }}>{jobs.length} shown</p>
+              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                <input className="filter-input" placeholder="Search titles..." value={search} onChange={(e) => setSearch(e.target.value)} />
+                <select className="filter-input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                  <option value="all">All statuses</option>
+                  <option value="queued">Queued</option>
+                  <option value="processing">Processing</option>
+                  <option value="completed">Completed</option>
+                  <option value="failed">Failed</option>
+                  <option value="cancelled">Cancelled</option>
+                  <option value="deleting">Deleting</option>
+                </select>
+                <select className="filter-input" value={sort} onChange={(e) => setSort(e.target.value)}>
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                </select>
+              </div>
             </div>
           </div>
-          {loading && <p className="dim">Loading...</p>}
+          {loading && (
+            <div aria-label="Loading videos">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="card" style={{ marginBottom: 14 }}>
+                  <Skeleton width="50%" height={18} style={{ marginBottom: 10 }} />
+                  <Skeleton width="32%" height={12} style={{ marginBottom: 8 }} />
+                  <Skeleton width="42%" height={12} />
+                </div>
+              ))}
+            </div>
+          )}
           {error && (
-            <div role="alert" className="card" style={{ marginBottom: 16, borderColor: "var(--error-color)", borderStyle: "solid", borderWidth: "1px" }}>
-              <p style={{ color: "var(--error-color)", marginBottom: 12 }}>{error}</p>
-              <button className="btn" onClick={() => setRefreshKey((value) => value + 1)}>
-                Retry
-              </button>
+            <div role="alert" className="card" style={{ marginBottom: 16, borderColor: "var(--danger)", borderStyle: "solid", borderWidth: "1px" }}>
+              <p style={{ color: "var(--danger-text)", marginBottom: 12 }}>{error}</p>
+              <button className="btn" onClick={() => setRefreshKey((value) => value + 1)}>Retry</button>
             </div>
           )}
           {!loading && !error && jobs.length === 0 && (
             <div className="card">
-              <p style={{ marginBottom: 10, fontWeight: 600 }}>Start with your first video</p>
-              <p className="dim" style={{ marginBottom: 10 }}>
-                Nothing here yet. Pick a source, process it, then open the result to read the
-                transcript, summary, and chat about the content.
-              </p>
-              <ol className="dim" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+              <p style={{ marginBottom: 8, fontWeight: 600, fontSize: 16 }}>Start with your first video</p>
+              <p className="dim" style={{ marginBottom: 12 }}>Pick a source, process it, then open the result to read the transcript, summary, and chat.</p>
+              <ol className="dim" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.8 }}>
                 <li>Use the sample video or paste a YouTube link/upload a file.</li>
                 <li>Wait for processing to finish on this page.</li>
                 <li>Open the video to view outputs and ask questions.</li>
@@ -178,17 +177,16 @@ export default function Dashboard() {
           {!loading && jobs.map((job) => (
             <JobCard key={job._id} job={job} onChanged={() => setRefreshKey((value) => value + 1)} />
           ))}
-          {nextCursor && <button className="btn" disabled={loadingMore} onClick={loadMore}>
-            {loadingMore ? "Loading..." : "Load older videos"}
-          </button>}
+          {nextCursor && <button className="btn" disabled={loadingMore} onClick={loadMore}>{loadingMore ? "Loading..." : "Load older videos"}</button>}
         </div>
 
-        <div style={{ maxWidth: 380 }}>
-          <h2 style={{ fontSize: 22, marginBottom: 18 }}>New video</h2>
-          <UploadForm />
+        <div>
+          <div className="panel-sticky">
+            <h3 className="section-title">New video</h3>
+            <UploadForm />
+          </div>
         </div>
       </div>
     </div>
   );
 }
-

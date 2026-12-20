@@ -130,19 +130,20 @@ AiVideoAssistant/
 │   └── settings.py      # Fail-fast startup configuration loader & validator
 ├── server/              # Express + MongoDB + Socket.IO API gateway
 │   ├── src/
-│   │   ├── config/      # DB, Socket.IO, internal secret validation, resource limits
-│   │   ├── controllers/ # Auth and video/job controllers
+│   │   ├── config/      # DB, Socket.IO, internal secret & runtime config validation, resource limits
+│   │   ├── controllers/ # Auth (including reset/change password) and video/job controllers
 │   │   ├── middleware/  # Auth, rate limiting, multipart upload, error handler
-│   │   ├── models/      # User, RefreshSession, Job, ChatMessage, ResourceUsage
+│   │   ├── models/      # User, RefreshSession, PasswordResetToken, Job, ChatMessage, ResourceUsage
 │   │   ├── routes/      # /api/auth, /api/videos, /api/internal
 │   │   └── services/    # AI client, GridFS media, idempotent submission, usage quotas
-│   └── test/            # Node test suite (uploads, callbacks, contracts, lifecycle, usage)
-├── client/              # React 18 + Vite frontend
-│   └── src/             # Pages (Dashboard, JobDetail, Login, Register) & components (ChatPanel, VUProgress, etc.)
-├── docs/                # Detailed engineering & operational docs (R1–R7, S1–S7, F1/F6/F7)
+│   └── test/            # Node test suite (uploads, callbacks, contracts, lifecycle, usage, security)
+├── client/              # React 18 + Vite frontend (Dockerfile = prod nginx, Dockerfile.dev = Vite dev)
+│   └── src/             # Pages (Dashboard, JobDetail, Login, Register, Forgot/ResetPassword) & components
+├── docs/                # Contracts (API_CONTRACTS.md), privacy/retention, and R/S/F engineering notes
 ├── security/            # Python dependency audit tooling and policy tests
-├── docker-compose.yml   # Local multi-service setup (MongoDB, AI service, server, client)
-└── render.yaml          # Render Blueprint (private AI service + persistent disk, server, static client)
+├── docker-compose.yml       # Local dev setup (clean-checkout safe with anonymous node_modules volume)
+├── docker-compose.prod.yml  # Production-like Compose (static nginx client, private mongo/AI, limits)
+└── render.yaml              # Render Blueprint (private AI service + persistent disk, server, static client)
 ```
 
 ## Quick Start (Local Development)
@@ -176,6 +177,12 @@ The Compose container for `ai-service` automatically starts **both** `worker.py`
 - Client: `http://localhost:5173`
 - Express API: `http://localhost:5000/api/health`
 - AI Service (localhost debugging only): `http://localhost:8000/health`
+
+To test the production-like container stack (static Nginx client, non-root containers, resource limits, private MongoDB & AI service):
+
+```bash
+docker compose -f docker-compose.prod.yml up --build
+```
 
 ### Option B: Run Services Manually
 
@@ -260,11 +267,12 @@ Both backends validate internal secrets at startup and reject missing or placeho
 | Variable | Default / Example | Description |
 | --- | --- | --- |
 | `MONGO_URI` | *(required)* | MongoDB connection string (shared with `ai-service`) |
-| `JWT_SECRET` | *(required)* | Long random secret for signing JWTs |
-| `JWT_EXPIRES_IN` | `7d` | Access/session expiry setting |
+| `JWT_SECRET` | *(required, 32+ chars)* | Random non-placeholder secret for signing HS256 JWTs |
+| `JWT_EXPIRES_IN` | `15m` | Access-token expiry (pairs with rotating 30-day refresh sessions) |
+| `REQUEST_TIMEOUT_MS` | `600000` | HTTP request timeout in ms (15s–60m, supports large uploads) |
 | `AI_SERVICE_URL` | `http://localhost:8000` | Internal URL for the FastAPI AI service |
 | `INTERNAL_AI_SECRET` | *(required, 32+ chars)* | Shared secret — must match `AI_SERVICE_SECRET` |
-| `CLIENT_ORIGIN` | `http://localhost:5173` | Comma-separated allowed CORS & Socket.IO origins |
+| `CLIENT_ORIGIN` | `http://localhost:5173` | Comma-separated allowed CORS & Socket.IO origins (no `*`) |
 | `MAX_UPLOAD_MB` | `100` | Maximum upload size in MB |
 | `MAX_MEDIA_SECONDS` | `1800` | Maximum media duration in seconds |
 | `MAX_ACTIVE_JOBS_PER_USER` | `1` | Concurrent active jobs allowed per user |
@@ -293,9 +301,12 @@ Both backends validate internal secrets at startup and reject missing or placeho
 | Health | `GET /api/ready` | Public | Readiness check (MongoDB connection state) |
 | Auth | `POST /api/auth/register` | Public | Create user account (rate-limited) |
 | Auth | `POST /api/auth/login` | Public | Sign in and start session (rate-limited) |
-| Auth | `POST /api/auth/refresh` | Session | Rotate refresh session |
-| Auth | `POST /api/auth/logout` | Session | End session |
-| Auth | `GET /api/auth/me` | JWT | Current authenticated user |
+| Auth | `POST /api/auth/refresh` | Session | Rotate refresh session (single-use) |
+| Auth | `POST /api/auth/logout` | Session | End session and clear refresh cookie |
+| Auth | `POST /api/auth/forgot-password` | Public | Request password reset link (non-enumerating, rate-limited) |
+| Auth | `POST /api/auth/reset-password` | Public | Reset password with one-time token (revokes sessions) |
+| Auth | `POST /api/auth/change-password` | JWT | Change password and rotate sessions |
+| Auth | `GET /api/auth/me` | JWT | Current authenticated user (rate-limited) |
 | Videos | `GET /api/videos/limits` | JWT | Upload, duration, quota, extension, and retention limits |
 | Videos | `POST /api/videos` | JWT | Submit YouTube URL or file upload (**requires `Idempotency-Key`**) |
 | Videos | `GET /api/videos` | JWT | Cursor-paginated job list (`limit`, `cursor`) |
@@ -308,7 +319,15 @@ Both backends validate internal secrets at startup and reject missing or placeho
 | Videos | `DELETE /api/videos/:id` | JWT | Queue durable deletion of job, media, workspace, and vectors (`202`) |
 | Internal | `POST /api/internal/jobs/progress` | `X-Internal-Secret` | Worker progress snapshot notification |
 
-> `Idempotency-Key` must be 16–128 characters (`[A-Za-z0-9_-]`; a UUID works). Reusing the same key with different input returns `409 IDEMPOTENCY_CONFLICT`.
+> `Idempotency-Key` must be 16–128 characters (`[A-Za-z0-9_-]`; a UUID works). Reusing the same key with different input returns `409 IDEMPOTENCY_CONFLICT`. Full request/response schemas and Socket.IO payloads are documented in [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md).
+
+## Privacy, Data Providers & Retention
+
+- **English audio** is transcribed locally with Whisper inside `ai-service`.
+- **Hinglish audio** is sent to **Sarvam STT** for translation to English.
+- **Transcripts and questions** are sent to **Mistral API** for summarization, insight extraction, and cited Q&A.
+- Uploaded recordings are stored privately per user in MongoDB GridFS and automatically deleted after `JOB_RETENTION_DAYS` (default `30`), or immediately queued for deletion via `DELETE /api/videos/:id`.
+- Never place real user recordings in a shared portfolio/recruiter demo. See [docs/PRIVACY_AND_RETENTION.md](docs/PRIVACY_AND_RETENTION.md) for the full lifecycle.
 
 ### AI Service (internal)
 

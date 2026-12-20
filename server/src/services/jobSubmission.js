@@ -20,14 +20,31 @@ export function submissionKey(value) {
   return value;
 }
 
-export async function sourceFingerprint(source) {
-  let content = source.youtubeUrl;
+async function hashSource(source) {
   if (source.file) {
     const hash = createHash("sha256");
     for await (const chunk of createReadStream(source.file.path)) hash.update(chunk);
-    content = hash.digest("hex");
-  } else if (source.artifact) content = source.artifact.sha256;
-  return digest(JSON.stringify([source.type, content, source.file?.originalname || source.artifact?.filename,
+    return hash.digest("hex");
+  }
+  return source.artifact ? source.artifact.sha256 : source.youtubeUrl;
+}
+
+function sanitizeOriginalFilename(name) {
+  const cleaned = String(name || "Untitled video").replace(/[\x00-\x1f\x7f]/g, "").trim();
+  if (!cleaned) return "Untitled video";
+  if (cleaned.length <= 255) return cleaned;
+  const dot = cleaned.lastIndexOf(".");
+  if (dot > 0 && cleaned.length - dot <= 16) {
+    const ext = cleaned.slice(dot);
+    return cleaned.slice(0, 255 - ext.length) + ext;
+  }
+  return cleaned.slice(0, 255);
+}
+
+export async function sourceFingerprint(source, contentHash) {
+  const content = contentHash ?? await hashSource(source);
+  const name = source.file?.originalname ? sanitizeOriginalFilename(source.file.originalname) : source.artifact?.filename;
+  return digest(JSON.stringify([source.type, content, name,
     source.language || "english", String(source.retryOf || "")]));
 }
 
@@ -35,13 +52,16 @@ export async function sourceFingerprint(source) {
 // against the same durable identity; it is never treated as definite rejection.
 export async function submitJob(user, key, source) {
   const _id = new mongoose.Types.ObjectId(digest(JSON.stringify([String(user), key])).slice(0, 24));
-  const fingerprint = await sourceFingerprint(source);
+  const contentHash = await hashSource(source);
+  const fingerprint = await sourceFingerprint(source, contentHash);
+  const displayName = source.youtubeUrl
+    || sanitizeOriginalFilename(source.file?.originalname || source.artifact?.filename);
   const now = new Date();
   let job;
   try {
     job = await Job.findOneAndUpdate({ _id }, { $setOnInsert: {
-      user, sourceType: source.type, sourceValue: source.youtubeUrl || source.file?.originalname || source.artifact?.filename,
-      language: source.language || "english", title: source.youtubeUrl || source.file?.originalname || source.artifact?.filename,
+      user, sourceType: source.type, sourceValue: displayName,
+      language: source.language || "english", title: displayName,
       retryOf: source.retryOf, status: "queued", stage: "accepting", percent: 0,
       "retention.expiresAt": new Date(now.getTime() + retentionDays * 86400000),
       "execution.ready": false, "submission.fingerprint": fingerprint,
@@ -67,7 +87,7 @@ export async function submitJob(user, key, source) {
     let artifact = job.sourceArtifact?.fileId ? job.sourceArtifact : undefined;
     if (!artifact && source.artifact?.fileId) artifact = await cloneJobUpload(source.artifact);
     if (!artifact && source.file) artifact = await storeJobUpload({ path: source.file.path,
-      filename: source.file.originalname, contentType: source.file.mimetype });
+      filename: sanitizeOriginalFilename(source.file.originalname), contentType: source.file.mimetype, sha256: contentHash });
     // Keep unreferenced copies for the existing orphan reconciler on uncertain DB writes.
     const accepted = await Job.findOneAndUpdate({ ...owned, "submission.leaseUntil": { $gt: new Date() } }, {
       $set: { "execution.ready": true, "execution.nextAttemptAt": new Date(), stage: "queued", ...(artifact ? { sourceArtifact: artifact } : {}) },

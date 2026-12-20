@@ -12,10 +12,25 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+const SKIP_REFRESH_PATHS = [
+  "/auth/login",
+  "/auth/register",
+  "/auth/refresh",
+  "/auth/logout",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+  "/auth/change-password",
+];
+
 let refreshPromise;
 api.interceptors.response.use(undefined, async (error) => {
   const original = error.config;
-  if (error.response?.status !== 401 || original?.url?.includes("/auth/refresh") || original?._retry) throw error;
+  const skipRefresh =
+    error.response?.status !== 401 ||
+    error.response?.data?.code === "INVALID_CREDENTIALS" ||
+    SKIP_REFRESH_PATHS.some((path) => original?.url?.includes(path)) ||
+    original?._retry;
+  if (skipRefresh) throw error;
   original._retry = true;
   refreshPromise ||= api.post("/auth/refresh").then(({ data }) => {
     sessionStorage.setItem("token", data.token);

@@ -12,7 +12,7 @@ export async function requireAuth(req, res, next) {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
     if (typeof decoded.id !== "string" || !/^[a-fA-F0-9]{24}$/.test(decoded.id)) throw new Error("Invalid subject");
     if (!await User.exists({ _id: decoded.id })) throw new Error("Account is unavailable");
     req.userId = decoded.id;

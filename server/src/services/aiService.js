@@ -6,7 +6,9 @@ import { createReadStream } from "node:fs";
 import { limits } from "../config/resourceLimits.js";
 import { normalizeYouTubeUrl } from "../utils/videoSource.js";
 
-const AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://localhost:8000";
+function getAiServiceUrl() {
+  return process.env.AI_SERVICE_URL || "http://localhost:8000";
+}
 
 /**
  * Kicks off a processing job on the AI service. Fire-and-forget from the
@@ -32,7 +34,7 @@ export async function forwardProcessJob({ jobId, language, youtubeUrl, file }) {
   }
 
   try {
-    const { data } = await axios.post(`${AI_SERVICE_URL}/process`, form, {
+    const { data } = await axios.post(`${getAiServiceUrl()}/process`, form, {
       headers: { ...form.getHeaders(), "X-Internal-Secret": validateInternalSecret() },
       maxRedirects: 0,
       maxBodyLength: limits.uploadBytes + 65536,
@@ -45,7 +47,7 @@ export async function forwardProcessJob({ jobId, language, youtubeUrl, file }) {
 
 export async function askAiService(jobId, question, indexAttempt, history = []) {
   const { data } = await axios.post(
-    `${AI_SERVICE_URL}/ask`,
+    `${getAiServiceUrl()}/ask`,
     { job_id: jobId, question,
       ...(indexAttempt ? { index_attempt: indexAttempt } : {}),
       ...(history.length ? { history } : {}) },

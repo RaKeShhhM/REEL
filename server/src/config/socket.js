@@ -1,11 +1,12 @@
 import jwt from "jsonwebtoken";
 import { Server } from "socket.io";
 import User from "../models/User.js";
+import { getAllowedOrigins } from "./runtimeConfig.js";
 
 let io;
 
 export function initSocket(httpServer) {
-  const origins = (process.env.CLIENT_ORIGIN || "*").split(",");
+  const origins = getAllowedOrigins();
 
   io = new Server(httpServer, {
     cors: { origin: origins, credentials: true },
@@ -15,7 +16,7 @@ export function initSocket(httpServer) {
     try {
       const token = socket.handshake.auth?.token;//taking the token from the handshake auth object
       if (!token) return next(new Error("No auth token provided"));
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
       if (typeof decoded.id !== "string" || !await User.exists({ _id: decoded.id })) {
         return next(new Error("Account is unavailable"));
       }
@@ -40,6 +41,13 @@ export function initSocket(httpServer) {
 export function getIO() {
   if (!io) throw new Error("Socket.io not initialized yet");
   return io;
+}
+
+export async function closeSocket() {
+  if (!io) return;
+  const active = io;
+  io = undefined;
+  await new Promise((resolve) => active.close(() => resolve()));
 }
 
 export function emitJobUpdate(userId, job) {

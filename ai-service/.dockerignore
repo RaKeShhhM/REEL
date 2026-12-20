@@ -1,0 +1,14 @@
+.env
+.env.*
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+storage/uploads/*
+storage/downloads/*
+storage/vector_db/*
+tests
+.git
+.gitignore
+*.log

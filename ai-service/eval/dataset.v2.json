@@ -1,0 +1,138 @@
+{
+  "version": "v2",
+  "description": "Synthetic, permission-safe multi-chunk evaluation set for Reel RAG retrieval, timestamp citation, and thresholded abstention checks. Not real user recordings.",
+  "cases": [
+    {
+      "id": "english-launch-meeting",
+      "category": "english",
+      "language": "english",
+      "segments": [
+        {"id": "s1", "start": 0.0, "end": 40.0, "text": "Good morning everyone, let us walk through the mobile app launch checklist before Friday. Engineering finished the login screen redesign and accessibility labels are verified on iOS and Android. The design team approved the dark mode palette and icon set yesterday afternoon."},
+        {"id": "s2", "start": 40.0, "end": 85.0, "text": "Riya confirmed that QA signoff is complete across all core flows and there are zero blocking bugs remaining in staging. Crash-free session rate held steady at 99.6 percent during the seven-day internal beta test with forty employees."},
+        {"id": "s3", "start": 85.0, "end": 135.0, "text": "Next topic is pricing tiers for launch day. The starter plan will stay free with ten monthly exports, while the pro plan launches at nineteen dollars per month. Annual billing includes a twenty percent discount and priority email support."},
+        {"id": "s4", "start": 135.0, "end": 185.0, "text": "Arjun confirmed the final release deadline is Friday at 5 PM UTC and the App Store rollout will start at ten percent staged exposure. If error alerts stay below one percent for twenty-four hours, we ramp to one hundred percent on Saturday evening."},
+        {"id": "s5", "start": 185.0, "end": 235.0, "text": "For customer support readiness, Mina will prepare the release notes and publish the FAQ troubleshooting guide by Thursday noon. Support agents completed macro training for billing refunds and password reset requests earlier this week."},
+        {"id": "s6", "start": 235.0, "end": 285.0, "text": "Analytics instrumentation is wired to track signup completion, upload success, and first citation click events. We intentionally excluded transcript text from telemetry payloads to preserve user privacy during beta monitoring."},
+        {"id": "s7", "start": 285.0, "end": 335.0, "text": "Security review signed off after adding strict Content-Security-Policy headers and rotating the staging webhook secret. One low-severity cookie attribute note remains scheduled for the patch release next Tuesday."}
+      ],
+      "questions": [
+        {"id": "q1", "question": "What is the monthly price of the pro plan at launch?", "answerable": true, "gold_start": 85.0, "gold_end": 135.0, "gold_contains": "nineteen dollars"},
+        {"id": "q2", "question": "When is the final release deadline?", "answerable": true, "gold_start": 135.0, "gold_end": 185.0, "gold_contains": "Friday at 5 PM UTC"},
+        {"id": "q3", "question": "Who will prepare the release notes for support?", "answerable": true, "gold_start": 185.0, "gold_end": 235.0, "gold_contains": "Mina"},
+        {"id": "q4", "question": "What was the crash-free session rate during internal beta?", "answerable": true, "gold_start": 40.0, "gold_end": 85.0, "gold_contains": "99.6 percent"},
+        {"id": "q5", "question": "What is the total annual marketing ad spend approved?", "answerable": false},
+        {"id": "q6", "question": "Which cloud region hosts the European failover database?", "answerable": false}
+      ]
+    },
+    {
+      "id": "hinglish-sprint-planning",
+      "category": "hinglish",
+      "language": "hinglish",
+      "segments": [
+        {"id": "s1", "start": 0.0, "end": 45.0, "text": "Aaj hum sprint fourteen planning kar rahe hain aur team ko scope tight rakhna hai. Pichle sprint mein checkout latency spike hua tha isliye reliability tasks sabse pehle pick karenge. Koi bhi unapproved UI experiment is sprint mein add nahi hoga."},
+        {"id": "s2", "start": 45.0, "end": 95.0, "text": "Dev team bola ki payment retry bug fix ho jayega by Wednesday evening. Issue yeh tha ki duplicate webhook events do baar invoice charge trigger kar rahe the, so idempotency key check ab database level par enforce hoga."},
+        {"id": "s3", "start": 95.0, "end": 145.0, "text": "Priya will handle customer onboarding emails aur usko final English copy Thursday morning ko chahiye. Welcome sequence mein teen short emails honge covering setup checklist, sample clip guide, and data retention policy."},
+        {"id": "s4", "start": 145.0, "end": 195.0, "text": "Mobile crash triage ke baad pata chala ki Android 12 devices par audio recorder permission deny hone pe app freeze ho raha tha. Rohan ne fix patch bana diya hai aur regression testing Friday subah complete hogi."},
+        {"id": "s5", "start": 195.0, "end": 245.0, "text": "API performance side pe hum catalog listing endpoint ke liye five-minute Redis cache test kar rahe hain. Expected result yeh hai ki p95 response time four hundred milliseconds se drop hoke ninety milliseconds ke neeche aa jaye."},
+        {"id": "s6", "start": 245.0, "end": 295.0, "text": "Deployment window Tuesday night eleven PM IST se midnight tak booked hai. Agar health check fail hota hai toh previous Docker image tag pe automatic rollback script ready rakha gaya hai."},
+        {"id": "s7", "start": 295.0, "end": 345.0, "text": "Sprint demo next Monday afternoon three PM IST ko hoga aur Harish product metrics deck present karega. Design critique alag se Wednesday afternoon rakha hai so engineers stay focused."}
+      ],
+      "questions": [
+        {"id": "q1", "question": "When will the payment retry bug fix be completed?", "answerable": true, "gold_start": 45.0, "gold_end": 95.0, "gold_contains": "Wednesday evening"},
+        {"id": "q2", "question": "Who is handling customer onboarding emails?", "answerable": true, "gold_start": 95.0, "gold_end": 145.0, "gold_contains": "Priya"},
+        {"id": "q3", "question": "What is the target p95 response time after adding Redis cache?", "answerable": true, "gold_start": 195.0, "gold_end": 245.0, "gold_contains": "ninety milliseconds"},
+        {"id": "q4", "question": "When is the deployment window scheduled?", "answerable": true, "gold_start": 245.0, "gold_end": 295.0, "gold_contains": "Tuesday night eleven PM IST"},
+        {"id": "q5", "question": "Which office floor has the new cafeteria vendor?", "answerable": false},
+        {"id": "q6", "question": "How many shares are included in the employee equity pool?", "answerable": false}
+      ]
+    },
+    {
+      "id": "noisy-client-support",
+      "category": "names_numbers_noisy",
+      "language": "english",
+      "segments": [
+        {"id": "s1", "start": 0.0, "end": 42.0, "text": "Uh okay sorry for the background traffic noise on the client call today, let me read back our action log cleanly. First we reviewed open escalation tickets from Northstar Retail across the Midwest distribution region."},
+        {"id": "s2", "start": 42.0, "end": 92.0, "text": "Order number 48392 must be refunded in full within 7 business days because two monitors arrived with cracked bezels during transit. The damaged shipment weight was logged under carrier tracking code ZX-7741."},
+        {"id": "s3", "start": 92.0, "end": 142.0, "text": "Kavita Menon approved the exception refund of 1,240 dollars and asked finance to send the credit memo PDF directly to accounts payable. The support ticket stays open until the customer replies confirming receipt."},
+        {"id": "s4", "start": 142.0, "end": 192.0, "text": "On the SLA breach review, response time for severity-one outages averaged 28 minutes last quarter, beating the contracted 45-minute target. Severity-three billing tickets slipped to 36 hours because of a staffing gap in April."},
+        {"id": "s5", "start": 192.0, "end": 242.0, "text": "Warehouse operations reported a two-day customs delay for SKU-90814 laptop docks arriving at the Seattle port. Operations lead Daniel Brooks will notify enterprise buyers if the revised dock date moves past May 18."},
+        {"id": "s6", "start": 242.0, "end": 292.0, "text": "Billing contact update: Northstar asked us to remove Marcus Bell from monthly invoice emails and add Sarah Lindholm as the primary finance recipient starting June 1."},
+        {"id": "s7", "start": 292.0, "end": 342.0, "text": "Renewal check-in is scheduled for July 9 at 2 PM Eastern with procurement and legal reviewing the updated uptime credit schedule. No pricing changes were agreed on today's call."}
+      ],
+      "questions": [
+        {"id": "q1", "question": "Which order number must be refunded?", "answerable": true, "gold_start": 42.0, "gold_end": 92.0, "gold_contains": "48392"},
+        {"id": "q2", "question": "Who approved the exception refund and for what amount?", "answerable": true, "gold_start": 92.0, "gold_end": 142.0, "gold_contains": "Kavita Menon"},
+        {"id": "q3", "question": "What was the average severity-one outage response time last quarter?", "answerable": true, "gold_start": 142.0, "gold_end": 192.0, "gold_contains": "28 minutes"},
+        {"id": "q4", "question": "Who should become the primary finance recipient for monthly invoices?", "answerable": true, "gold_start": 242.0, "gold_end": 292.0, "gold_contains": "Sarah Lindholm"},
+        {"id": "q5", "question": "What was the customer's corporate credit card CVV?", "answerable": false},
+        {"id": "q6", "question": "Which airline transported the replacement hardware?", "answerable": false}
+      ]
+    },
+    {
+      "id": "backend-architecture-review",
+      "category": "technical_english",
+      "language": "english",
+      "segments": [
+        {"id": "s1", "start": 0.0, "end": 45.0, "text": "Today's architecture review covers durability improvements between the Express API gateway and the Python transcription worker. Our goal is single-deployment simplicity without silently dropping jobs during restarts or container redeploys."},
+        {"id": "s2", "start": 45.0, "end": 95.0, "text": "We decided to keep MongoDB as both the system of record and the durable job queue instead of introducing Redis or RabbitMQ right now. Workers atomically claim queued jobs with a renewable 120-second lease and send heartbeats every 15 seconds."},
+        {"id": "s3", "start": 95.0, "end": 145.0, "text": "Uploaded media files are persisted in MongoDB GridFS inside the jobMedia bucket rather than referencing ephemeral temp folders on the Express container. That also enables authenticated HTTP Range playback with 206 Partial Content responses."},
+        {"id": "s4", "start": 145.0, "end": 195.0, "text": "When a worker attempt crashes or loses its lease, the job requeues automatically with exponential backoff intervals of 30 seconds, 2 minutes, and 10 minutes before transitioning to failed after 3 attempts."},
+        {"id": "s5", "start": 195.0, "end": 245.0, "text": "To isolate concurrent retries, each worker attempt writes embeddings into its own ChromaDB collection named with the 32-hex attempt ID. Completion atomically swaps the winning indexAttempt pointer on the job document."},
+        {"id": "s6", "start": 245.0, "end": 295.0, "text": "Progress callbacks follow a transactional outbox pattern. Instead of shipping huge transcripts over HTTP, the worker persists state in MongoDB and posts only job_id, attempt_id, and sequence to Express with X-Internal-Secret authentication."},
+        {"id": "s7", "start": 295.0, "end": 345.0, "text": "Observability alerts trigger if queued job age exceeds 15 minutes, callback delivery enters the blocked state, or disk usage on the persistent vector volume passes 80 percent."}
+      ],
+      "questions": [
+        {"id": "q1", "question": "How long is the worker job lease and heartbeat interval?", "answerable": true, "gold_start": 45.0, "gold_end": 95.0, "gold_contains": "120-second lease"},
+        {"id": "q2", "question": "What are the automatic retry backoff intervals?", "answerable": true, "gold_start": 145.0, "gold_end": 195.0, "gold_contains": "30 seconds, 2 minutes, and 10 minutes"},
+        {"id": "q3", "question": "How are concurrent worker attempts isolated in ChromaDB?", "answerable": true, "gold_start": 195.0, "gold_end": 245.0, "gold_contains": "32-hex attempt ID"},
+        {"id": "q4", "question": "At what disk usage percentage does the vector volume alert trigger?", "answerable": true, "gold_start": 295.0, "gold_end": 345.0, "gold_contains": "80 percent"},
+        {"id": "q5", "question": "Which Kafka partition key orders billing events?", "answerable": false},
+        {"id": "q6", "question": "What is the GPU memory size of the Kubernetes inference node?", "answerable": false}
+      ]
+    },
+    {
+      "id": "ml-lecture-transformers",
+      "category": "lecture_english",
+      "language": "english",
+      "segments": [
+        {"id": "s1", "start": 0.0, "end": 45.0, "text": "Welcome to week six of applied machine learning. Today we compare transformer architectures, retrieval-augmented generation, and fine-tuning tradeoffs for domain-specific question answering systems."},
+        {"id": "s2", "start": 45.0, "end": 95.0, "text": "In scaled dot-product attention, we divide the query-key dot product by the square root of the key dimension d_k. Without this scaling factor, large dot products push softmax into flat regions with tiny gradients."},
+        {"id": "s3", "start": 95.0, "end": 145.0, "text": "Because self-attention is permutation-invariant, transformers require positional encodings such as sinusoidal vectors or rotary position embeddings called RoPE to distinguish word order in a sequence."},
+        {"id": "s4", "start": 145.0, "end": 195.0, "text": "Subword tokenization like Byte-Pair Encoding strikes a balance between character-level sequences that are too long and word-level vocabularies that fail on rare or compound terms."},
+        {"id": "s5", "start": 195.0, "end": 245.0, "text": "When choosing between RAG and fine-tuning, use RAG when facts change frequently or require source citations, and reserve fine-tuning for teaching consistent output formatting, tone, or specialized reasoning style."},
+        {"id": "s6", "start": 245.0, "end": 295.0, "text": "Post-training quantization reduces model weights from 16-bit floating point down to 4-bit integers, cutting memory footprint by roughly seventy percent with modest accuracy loss on most summarization tasks."},
+        {"id": "s7", "start": 295.0, "end": 345.0, "text": "For next week's lab, implement cosine similarity search over normalized embeddings and evaluate Recall at 4 alongside mean reciprocal rank on your assigned validation split."}
+      ],
+      "questions": [
+        {"id": "q1", "question": "Why does scaled dot-product attention divide by square root of d_k?", "answerable": true, "gold_start": 45.0, "gold_end": 95.0, "gold_contains": "tiny gradients"},
+        {"id": "q2", "question": "Why do transformers need positional encodings like RoPE?", "answerable": true, "gold_start": 95.0, "gold_end": 145.0, "gold_contains": "permutation-invariant"},
+        {"id": "q3", "question": "When should you choose RAG instead of fine-tuning?", "answerable": true, "gold_start": 195.0, "gold_end": 245.0, "gold_contains": "facts change frequently"},
+        {"id": "q4", "question": "How much memory does 4-bit quantization roughly save?", "answerable": true, "gold_start": 245.0, "gold_end": 295.0, "gold_contains": "seventy percent"},
+        {"id": "q5", "question": "What date is the final written exam scheduled?", "answerable": false},
+        {"id": "q6", "question": "Who won the Best Paper Award at NeurIPS 2024?", "answerable": false}
+      ]
+    },
+    {
+      "id": "company-onboarding-policy",
+      "category": "policy_english",
+      "language": "english",
+      "segments": [
+        {"id": "s1", "start": 0.0, "end": 45.0, "text": "Welcome to your new hire orientation session. Over the next six minutes we will cover paid time off, equipment stipends, expense reimbursement rules, security training deadlines, and VPN setup instructions."},
+        {"id": "s2", "start": 45.0, "end": 95.0, "text": "Full-time employees accrue 22 days of paid time off per calendar year plus 10 public holidays. Up to 5 unused PTO days automatically roll over into the following year if not taken by December 31."},
+        {"id": "s3", "start": 95.0, "end": 145.0, "text": "Every remote engineer receives a one-time 1,500 dollar home office stipend to purchase an ergonomic chair, external monitor, or standing desk. Receipts must be submitted within 90 days of the start date."},
+        {"id": "s4", "start": 145.0, "end": 195.0, "text": "Travel and meal expense reimbursements are processed on the 15th and last business day of each month. Claims over 75 dollars require an itemized receipt uploaded into the finance portal."},
+        {"id": "s5", "start": 195.0, "end": 245.0, "text": "Mandatory security awareness and phishing training must be completed within 14 calendar days of joining. Accounts without completed training lose production staging access automatically on day fifteen."},
+        {"id": "s6", "start": 245.0, "end": 295.0, "text": "Hardware security keys are required for VPN login and code repository pushes. IT ships two backup YubiKeys to your home address during week one; contact helpdesk if tracking stalls."},
+        {"id": "s7", "start": 295.0, "end": 345.0, "text": "Performance check-ins happen every six months in March and September with written self-reflections due one week before manager conversations."}
+      ],
+      "questions": [
+        {"id": "q1", "question": "How many unused PTO days roll over into next year?", "answerable": true, "gold_start": 45.0, "gold_end": 95.0, "gold_contains": "5 unused PTO days"},
+        {"id": "q2", "question": "What is the amount of the home office stipend?", "answerable": true, "gold_start": 95.0, "gold_end": 145.0, "gold_contains": "1,500 dollar"},
+        {"id": "q3", "question": "Above what amount do expenses require an itemized receipt?", "answerable": true, "gold_start": 145.0, "gold_end": 195.0, "gold_contains": "75 dollars"},
+        {"id": "q4", "question": "When is mandatory security awareness training due?", "answerable": true, "gold_start": 195.0, "gold_end": 245.0, "gold_contains": "14 calendar days"},
+        {"id": "q5", "question": "Which dental insurance carrier covers orthodontic procedures?", "answerable": false},
+        {"id": "q6", "question": "What is the monthly parking garage rate at headquarters?", "answerable": false}
+      ]
+    }
+  ]
+}

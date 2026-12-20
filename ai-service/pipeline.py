@@ -11,7 +11,7 @@ from utils.internal_security import post_progress
 from utils.job_ids import validate_job_id
 
 from utils.audio_processor import process_input, cleanup_upload, MediaWorkspace
-from utils.media_limits import MAX_SECONDS
+from utils.media_limits import MAX_SECONDS, MediaRejected
 from core.transcriber import transcribe_all
 from core.summarizer import summarize, generate_title
 from core.extractor import extract_insights, format_insights
@@ -137,9 +137,13 @@ def run_pipeline_job(
         print(f"[pipeline] job {job_id} failed: {exc}")
         traceback.print_exc()
         message = "AI processing failed. Please try again."
-        if isinstance(exc, ValueError) and "No speech was detected" in str(exc):
+        if isinstance(exc, MediaRejected):
+            message = str(exc)[:300]
+        elif isinstance(exc, ValueError) and "No speech was detected" in str(exc):
             message = "No speech was detected in this media. Please upload a clearer recording."
         progress("error", 0, status="failed", data={"error": message})
+        if isinstance(exc, MediaRejected) and progress_hook is not None:
+            raise
 
     finally:
         try:

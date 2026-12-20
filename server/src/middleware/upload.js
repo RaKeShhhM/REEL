@@ -1,6 +1,6 @@
 import multer from "multer";
 import { createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, unlink, rmdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat, unlink, rmdir } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -77,6 +77,7 @@ export function createUploadMiddleware({ maxBytes = limits.uploadBytes, maxSlots
   } }).single("file");
 
   return async (req, res, next) => {
+    if (!req.is("multipart/form-data")) return next();
     if (Number(req.headers["content-length"]) > maxBytes + 65536) return next(new ApiError(413, "Upload is too large."));
     const user = String(req.userId);
     if (slots >= maxSlots || users.has(user)) return next(new ApiError(429, "An upload is already in progress or the server is busy. Try again later."));
@@ -101,6 +102,33 @@ export function createUploadMiddleware({ maxBytes = limits.uploadBytes, maxSlots
       });
     } catch (err) { await cleanup(); if (!req.aborted) next(uploadError(err)); }
   };
+}
+
+export async function reconcileOrphanLocalUploads({ root = uploadRoot, olderThanMs = 60 * 60 * 1000 } = {}) {
+  const resolvedRoot = path.resolve(root);
+  let entries;
+  try {
+    entries = await readdir(resolvedRoot, { withFileTypes: true });
+  } catch (err) {
+    if (err.code === "ENOENT") return 0;
+    throw err;
+  }
+  const cutoff = Date.now() - olderThanMs;
+  let removed = 0;
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith("upload-")) continue;
+    const target = path.resolve(resolvedRoot, entry.name);
+    if (path.dirname(target) !== resolvedRoot) continue;
+    try {
+      const info = await stat(target);
+      if (info.mtimeMs >= cutoff) continue;
+      await rm(target, { recursive: true, force: true });
+      removed++;
+    } catch (err) {
+      if (err.code !== "ENOENT") throw err;
+    }
+  }
+  return removed;
 }
 
 export const uploadMedia = createUploadMiddleware();

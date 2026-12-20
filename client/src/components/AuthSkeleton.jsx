@@ -1,54 +1,33 @@
 import React from "react";
 
+export function Skeleton({ width = "100%", height = 14, style = {} }) {
+  return <div className="skeleton" style={{ width, height, ...style }} aria-hidden="true" />;
+}
+
 export default function AuthSkeleton() {
   return (
-    <div className="container" style={{ paddingTop: 60, opacity: 0.6 }}>
-      <div
-        style={{ display: "grid", gridTemplateColumns: "1fr 380px", gap: 32 }}
-      >
+    <div className="container" style={{ paddingTop: 52 }}>
+      <div className="dashboard-grid">
         <div>
-          <div
-            style={{
-              height: 32,
-              width: 200,
-              backgroundColor: "var(--border)",
-              marginBottom: 24,
-              borderRadius: 4,
-            }}
-          />
+          <Skeleton width={220} height={34} style={{ marginBottom: 18 }} />
           {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="card"
-              style={{
-                height: 100,
-                marginBottom: 16,
-                backgroundColor: "var(--border)",
-                opacity: 0.3,
-              }}
-            />
+            <div key={i} className="card" style={{ marginBottom: 14 }}>
+              <Skeleton width="55%" height={18} style={{ marginBottom: 10 }} />
+              <Skeleton width="35%" height={12} style={{ marginBottom: 8 }} />
+              <Skeleton width="45%" height={12} />
+            </div>
           ))}
         </div>
         <div>
-          <div
-            style={{
-              height: 32,
-              width: 150,
-              backgroundColor: "var(--border)",
-              marginBottom: 24,
-              borderRadius: 4,
-            }}
-          />
-          <div
-            className="card"
-            style={{
-              height: 300,
-              backgroundColor: "var(--border)",
-              opacity: 0.3,
-            }}
-          />
+          <Skeleton width={140} height={28} style={{ marginBottom: 18 }} />
+          <div className="card">
+            <Skeleton width="100%" height={42} style={{ marginBottom: 14 }} />
+            <Skeleton width="100%" height={72} style={{ marginBottom: 14 }} />
+            <Skeleton width="100%" height={42} />
+          </div>
         </div>
       </div>
     </div>
   );
 }
+

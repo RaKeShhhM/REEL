@@ -7,7 +7,12 @@ export function notFound(req, res) {
 export function errorHandler(err, req, res, next) {
   if (res.headersSent) return next(err);
   let safe;
-  if (err.code === 11000) safe = new ApiError(409, "An account with this email already exists.", "EMAIL_IN_USE");
+  if (err.code === 11000) {
+    const isEmail = Boolean(err.keyPattern?.email || err.keyValue?.email);
+    safe = isEmail
+      ? new ApiError(409, "An account with this email already exists.", "EMAIL_IN_USE")
+      : new ApiError(409, "Resource conflict. Please try again.", "CONFLICT");
+  }
   else if (err.type === "entity.parse.failed") safe = new ApiError(400, "Malformed JSON body.", "INVALID_JSON");
   else if (err.status === 413) safe = new ApiError(413, "Request body is too large.");
   else if (err instanceof ApiError) safe = err;
