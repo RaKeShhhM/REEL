@@ -65,7 +65,7 @@ export async function submitJob(user, key, source) {
       retryOf: source.retryOf, status: "queued", stage: "accepting", percent: 0,
       "retention.expiresAt": new Date(now.getTime() + retentionDays * 86400000),
       "execution.ready": false, "submission.fingerprint": fingerprint,
-    } }, { upsert: true, new: true, setDefaultsOnInsert: true });
+    } }, { upsert: true, returnDocument: "after", setDefaultsOnInsert: true });
   } catch (error) {
     if (error.code !== 11000) throw error;
     job = await Job.findById(_id);
@@ -79,7 +79,7 @@ export async function submitJob(user, key, source) {
   const token = randomUUID();
   job = await Job.findOneAndUpdate({ _id, status: "queued", "execution.ready": false,
     $or: [{ "submission.leaseUntil": { $exists: false } }, { "submission.leaseUntil": { $lte: now } }],
-  }, { $set: { "submission.token": token, "submission.leaseUntil": new Date(now.getTime() + INTAKE_LEASE_MS) } }, { new: true });
+  }, { $set: { "submission.token": token, "submission.leaseUntil": new Date(now.getTime() + INTAKE_LEASE_MS) } }, { returnDocument: "after" });
   if (!job) throw new ApiError(409, "This submission is being accepted. Retry with the same key shortly.", "SUBMISSION_IN_PROGRESS");
   const owned = { _id, status: "queued", "execution.ready": false, "submission.token": token, "submission.leaseUntil": { $gt: new Date() } };
   try {
@@ -92,7 +92,7 @@ export async function submitJob(user, key, source) {
     const accepted = await Job.findOneAndUpdate({ ...owned, "submission.leaseUntil": { $gt: new Date() } }, {
       $set: { "execution.ready": true, "execution.nextAttemptAt": new Date(), stage: "queued", ...(artifact ? { sourceArtifact: artifact } : {}) },
       $unset: { "submission.token": "", "submission.leaseUntil": "" },
-    }, { new: true });
+    }, { returnDocument: "after" });
     if (!accepted) throw new ApiError(409, "Submission acceptance is uncertain. Retry with the same key.", "SUBMISSION_IN_PROGRESS");
     return { job: accepted, replayed: false };
   } catch (error) {

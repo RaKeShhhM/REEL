@@ -62,12 +62,28 @@ export const listJobs = asyncHandler(async (req, res) => {
   }
 
   const sortOrder = sort === "oldest" ? 1 : -1;
-  const jobs = await Job.find(filter)
+  const rawJobs = await Job.find(filter)
     .sort({ createdAt: sortOrder, _id: sortOrder })
     .limit(limit + 1)
     .select(
       "_id title sourceType language status stage percent durationSeconds retention deletion progressVersion createdAt updatedAt",
-    );
+    )
+    .lean();
+  const jobs = rawJobs.map((job) => {
+    if (job.deletion) {
+      delete job.deletion.token;
+      delete job.deletion.activeAttemptId;
+      delete job.deletion.leaseUntil;
+      delete job.deletion.workerStoppedAt;
+      delete job.deletion.waitUntil;
+    }
+    if (["deleting", "deleted"].includes(job.status)) {
+      delete job.title;
+      delete job.language;
+      delete job.sourceType;
+    }
+    return job;
+  });
   const hasMore = jobs.length > limit;
   const page = hasMore ? jobs.slice(0, limit) : jobs;
   const last = page[page.length - 1];
@@ -245,7 +261,7 @@ export const deleteJob = asyncHandler(async (req, res) => {
       },
       { $unset: ["delivery"] },
     ],
-    { new: true },
+    { returnDocument: "after", updatePipeline: true },
   );
   if (!job) {
     job = await Job.findOne({ _id, user: req.userId });
@@ -268,7 +284,7 @@ export const deleteJob = asyncHandler(async (req, res) => {
               "deletion.lastError": "",
             },
           },
-          { new: true },
+          { returnDocument: "after" },
         )) || job;
     }
   }
@@ -335,7 +351,7 @@ export const cancelJob = asyncHandler(async (req, res) => {
       $inc: { progressVersion: 1 },
       $unset: { "execution.leaseUntil": "", "execution.workerId": "" },
     },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (!job) {
     job = await Job.findOne({ _id, user: req.userId });
@@ -416,7 +432,7 @@ export const askQuestion = asyncHandler(async (req, res) => {
     const counter = await Job.findOneAndUpdate(
       { _id: job._id, user: req.userId, status: "completed" },
       { $inc: { chatSequence: 1 } },
-      { new: true, select: "chatSequence" },
+      { returnDocument: "after", select: "chatSequence" },
     );
     if (!counter) {
       throw new ApiError(
@@ -475,7 +491,7 @@ export const receiveProgress = asyncHandler(async (req, res) => {
       ],
     },
     { $set: { callbackAck: event.sequence } },
-    { new: true },
+    { returnDocument: "after" },
   );
   if (current) emitJobUpdate(current.user.toString(), current);
   res.json(ack);

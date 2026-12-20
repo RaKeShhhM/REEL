@@ -72,8 +72,7 @@ try {
       JWT_SECRET: 'e2e-jwt-secret-0123456789abcdef0123456789',
       INTERNAL_AI_SECRET: 'e2e-internal-secret-0123456789abcdef',
       AI_SERVICE_URL: `http://127.0.0.1:${aiPort}`,
-      CLIENT_URL: `http://127.0.0.1:${serverPort}`,
-      CORS_ORIGINS: `http://127.0.0.1:${serverPort}`,
+      CLIENT_ORIGIN: `http://127.0.0.1:${serverPort}`,
     },
   });
   await waitFor(`http://127.0.0.1:${serverPort}/api/health`);
@@ -84,25 +83,33 @@ try {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ name: 'E2E User', email, password: 'password123' }),
   });
-  assert.equal(register.status, 201, await register.text());
+  const registeredText = await register.text();
+  assert.equal(register.status, 201, registeredText);
+  const registered = JSON.parse(registeredText);
+  assert.ok(registered.token, 'Expected JWT access token in register response');
   const cookie = (register.headers.get('set-cookie') || '').split(';')[0];
-  assert.ok(cookie.includes('token='));
+  assert.ok(cookie.includes('refresh_token='), `Expected refresh_token cookie, got: ${cookie}`);
+  const authHeaders = { authorization: `Bearer ${registered.token}`, cookie };
 
   const create = await fetch(`http://127.0.0.1:${serverPort}/api/videos`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', cookie },
+    headers: {
+      'content-type': 'application/json',
+      'idempotency-key': `e2e-smoke-${Date.now()}`,
+      ...authHeaders,
+    },
     body: JSON.stringify({ youtubeUrl: 'https://www.youtube.com/watch?v=BaW_jenozKc', language: 'english' }),
   });
   const created = await create.json();
-  assert.equal(create.status, 202, JSON.stringify(created));
+  assert.equal(create.status, 201, JSON.stringify(created));
   assert.equal(created.job.status, 'queued');
 
-  const list = await fetch(`http://127.0.0.1:${serverPort}/api/videos?limit=10`, { headers: { cookie } });
+  const list = await fetch(`http://127.0.0.1:${serverPort}/api/videos?limit=10`, { headers: authHeaders });
   const listBody = await list.json();
   assert.equal(list.status, 200, JSON.stringify(listBody));
-  assert.ok(listBody.items.some((job) => job._id === created.job._id));
+  assert.ok(listBody.jobs.some((job) => job._id === created.job._id));
 
-  const detail = await fetch(`http://127.0.0.1:${serverPort}/api/videos/${created.job._id}`, { headers: { cookie } });
+  const detail = await fetch(`http://127.0.0.1:${serverPort}/api/videos/${created.job._id}`, { headers: authHeaders });
   const detailBody = await detail.json();
   assert.equal(detail.status, 200, JSON.stringify(detailBody));
   assert.equal(detailBody.job._id, created.job._id);

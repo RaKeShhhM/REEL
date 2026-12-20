@@ -29,7 +29,7 @@ export function createUsageService(model = ResourceUsage, config = limits, clock
       ] }] } }, [{ $set: { day: e.day, secondsReserved: { $cond: [existing, e.seconds, { $add: [e.seconds, config.mediaSeconds] }] },
         questions: e.questions, activeJobs: { $cond: [existing, e.active, { $concatArrays: [e.active, [{ jobId: String(jobId), day: e.day,
           seconds: config.mediaSeconds, expiresAt: new Date(now.getTime() + config.leaseMs) }]] }] },
-      } }], { new: true });
+      } }], { returnDocument: "after", updatePipeline: true });
       if (!result) throw new ApiError(429, "Active-job limit or daily processing budget reached. Wait for your job to finish or for the UTC daily reset.");
     },
     async finishJob(user, jobId, durationSeconds) {
@@ -43,13 +43,13 @@ export function createUsageService(model = ResourceUsage, config = limits, clock
             { $max: [0, { $subtract: ["$$job.seconds", measured ?? 0] }] }, 0] },
         ] }] } } },
         activeJobs: { $filter: { input: "$activeJobs", as: "j", cond: { $ne: ["$$j.jobId", String(jobId)] } } },
-      } }]);
+      } }], { updatePipeline: true });
     },
     async reserveQuestion(user) {
       await ensure(user);
       const e = expressions(clock());
       const result = await model.findOneAndUpdate({ _id: String(user), $expr: { $lt: [e.questions, config.dailyQuestions] } },
-        [{ $set: { day: e.day, secondsReserved: e.seconds, questions: { $add: [e.questions, 1] } } }], { new: true });
+        [{ $set: { day: e.day, secondsReserved: e.seconds, questions: { $add: [e.questions, 1] } } }], { returnDocument: "after", updatePipeline: true });
       if (!result) throw new ApiError(429, "Daily question budget reached. It resets at midnight UTC.");
       return e.day;
     },

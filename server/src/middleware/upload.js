@@ -18,6 +18,24 @@ export function cleanupUpload(req) {
   return req.uploadCleanup;
 }
 
+const TRANSIENT_FS_CODES = new Set(["EBUSY", "EPERM", "ENOTEMPTY"]);
+
+async function removeWithRetry(fn, target) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      await fn(target);
+      return;
+    } catch (err) {
+      if (err.code === "ENOENT") return;
+      if (TRANSIENT_FS_CODES.has(err.code) && attempt < 5) {
+        await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
 async function removeUpload(req) {
   await req.uploadWrite?.catch(() => {});
   const directory = req.uploadDirectory;
@@ -26,9 +44,9 @@ async function removeUpload(req) {
   if (path.dirname(path.resolve(directory)) !== path.resolve(uploadRoot)
       || !path.basename(directory).startsWith("upload-")) throw new Error("Invalid upload cleanup path");
   if (req.uploadPath && path.dirname(req.uploadPath) === directory) {
-    await unlink(req.uploadPath).catch((err) => { if (err.code !== "ENOENT") throw err; });
+    await removeWithRetry(unlink, req.uploadPath);
   }
-  await rmdir(directory).catch((err) => { if (err.code !== "ENOENT") throw err; });
+  await removeWithRetry(rmdir, directory);
 }
 
 export function createUploadMiddleware({ maxBytes = limits.uploadBytes, maxSlots = limits.uploadSlots } = {}) {
