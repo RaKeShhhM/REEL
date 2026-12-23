@@ -1,6 +1,6 @@
 # Reel — AI Video Assistant
 
-**Stop rewatching hour-long recordings to find what actually mattered.**
+**Stop rewatching hour-long recordings to find what actually mattered in the video.**
 
 Reel is a full-stack web app that turns any **YouTube link** or **uploaded video/audio file** into structured, searchable notes — complete with a full transcript, concise summary, action items, key decisions, open questions, and a **cited AI chat** grounded strictly in what was said.
 
